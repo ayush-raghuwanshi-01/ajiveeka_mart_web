@@ -1,6 +1,6 @@
 import { useState, useContext, useRef } from "react";
 import { Modal, Spinner } from "react-bootstrap";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { AuthContext } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
@@ -278,7 +278,7 @@ const LoginWithOTP = () => {
         </Modal.Body>
       </Modal>
 
-      <ToastContainer position="top-right" autoClose={3000} />
+
     </div>
   );
 };

@@ -3,7 +3,7 @@ import { AuthContext } from "../../context/AuthContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import { login, verifyLogin2fa, resendLogin2fa } from "../../services/authService";
 import "./Login.css";
-import { toast, ToastContainer } from "react-toastify";
+import { toast} from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useDispatch, useSelector } from "react-redux";
 import { fetchCartFromBackend } from "../../store/cartSlice";
@@ -422,7 +422,6 @@ const LoginPage = () => {
         </div>
       </div>
 
-      <ToastContainer position="top-right" />
     </div>
   );
 };

@@ -2,7 +2,7 @@ import { useState } from "react";
 import axios from "axios";
 import { useNavigate } from "react-router-dom";
 import "../Login/Login.css";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { sanitizeText } from "../../utils/security";
 import api from "../../services/api";
@@ -283,7 +283,7 @@ const ForgotPasswordPage = () => {
         <div className="lp-footer-item"><div className="lp-footer-icon"><FaHeadset /></div><div className="lp-footer-text"><strong>24/7 Support</strong><span>We're here to help</span></div></div>
       </div>
 
-      <ToastContainer position="top-right" autoClose={3000} />
+    
     </div>
   );
 };

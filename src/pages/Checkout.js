@@ -10,7 +10,7 @@ import {
 } from "react-bootstrap";
 import { useSelector } from "react-redux";
 import { useForm } from "react-hook-form";
-import { toast, ToastContainer } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useDispatch } from "react-redux";
 import { clearCart } from "../store/cartSlice";
@@ -122,7 +122,8 @@ function Checkout() {
         paddingBottom: "40px",
       }}
     >
-      <ToastContainer position="top-right" autoClose={3000} />
+     
+  
 
       <Container className="py-5">
         <Row className="justify-content-center">

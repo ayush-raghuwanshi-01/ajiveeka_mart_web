@@ -8,7 +8,7 @@ import {
   Card,
   Image
 } from "react-bootstrap";
-import { ToastContainer, toast } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "bootstrap/dist/css/bootstrap.min.css";
 
@@ -200,7 +200,7 @@ export default function OdopDistrictForm() {
 
   return (
     <>
-      <ToastContainer position="top-right" autoClose={3000} />
+      
 
       <Container className="py-4">
         <Card className="p-4">

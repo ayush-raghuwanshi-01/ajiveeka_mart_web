@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from "react";
 import { Form, Row, Col, Button, Spinner } from "react-bootstrap";
-import { ToastContainer, toast } from "react-toastify";
+import {  toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useLocation } from "react-router-dom";
 
@@ -180,7 +180,7 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
 
   return (
     <div className="border rounded p-4 bg-white shadow-sm">
-      <ToastContainer position="top-right" autoClose={3000} />
+    
       <h5 className="text-primary fw-bold mb-3">Verify</h5>
 
       <Form>
