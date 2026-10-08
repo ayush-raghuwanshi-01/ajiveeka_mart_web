@@ -48,6 +48,16 @@ const LoginPage = () => {
     if (location.state?.reason === "inactivity") {
       toast.warning("Session expired due to inactivity. Please login again.");
     }
+
+    // 401 from api.js interceptor => /login?reason=session_expired
+    const params = new URLSearchParams(location.search);
+    if (params.get("reason") === "session_expired") {
+      toast.warning("Session expired. Please login again.", {
+        toastId: "session-expired",
+      });
+      // remove query param so refresh does not show the toast again
+      navigate("/login", { replace: true });
+    }
   }, [location]);
 
   useEffect(() => {

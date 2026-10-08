@@ -169,9 +169,10 @@ const OrderHistory = () => {
       }
 
       try {
-        setSavingBankDetails(true);
+      setSavingBankDetails(true);
 
-        await saveCustomerBankDetails({
+        // API response ko ek variable mein lein
+        const res = await saveCustomerBankDetails({
           bankName: bankForm.bankName.trim(),
           branchName: bankForm.branchName.trim(),
           ifscCode: bankForm.ifscCode.trim().toUpperCase(),
@@ -180,17 +181,10 @@ const OrderHistory = () => {
           isDefault: bankForm.isDefault
         });
 
-        // Refresh bank accounts after successful save
         await loadBankDetails();
 
-        // Clear form
         setBankForm({
-          bankName: "",
-          branchName: "",
-          ifscCode: "",
-          accountNo: "",
-          confirmAccountNo: "",
-          isDefault: false
+          bankName: "", branchName: "", ifscCode: "", accountNo: "", confirmAccountNo: "", isDefault: false
         });
 
         setBranchList([]);
@@ -198,7 +192,7 @@ const OrderHistory = () => {
 
         Swal.fire(
           "Success",
-          "Bank account added successfully.",
+          res.message || "Bank account added successfully.",
           "success"
         );
 

@@ -12,12 +12,14 @@ export const fetchCustomerBankDetails = async () => {
       withCredentials: true,
     }
   );
+  
 
-  return Array.isArray(response.data)
-    ? response.data
-    : Array.isArray(response.data?.data)
-      ? response.data.data
-      : [];
+
+  if (response.data && response.data.status === true) {
+    return Array.isArray(response.data.data) ? response.data.data : [];
+  }
+  
+  return [];
 };
 
 /**
