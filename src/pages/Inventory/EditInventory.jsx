@@ -485,11 +485,12 @@ export default function EditInventory() {
         }
       });
 
-      await fetch(`${API_BASE}/api/inventory/update-by-mapping/${pmsId}`, {
-        method: "POST",
-        body: fd,
-        credentials: "include",
-      });
+      // await fetch(`${API_BASE}/api/inventory/update-by-mapping/${pmsId}`, {
+      //   method: "POST",
+      //   body: fd,
+      //   credentials: "include",
+      // });
+      await api.post(`/api/inventory/update-by-mapping/${pmsId}`, fd);
 
       /* ===== CREATE RECEIPT (ADDED) ===== */
       const receiptPayload = {

@@ -37,11 +37,11 @@ function TrendingProducts() {
 
       const apiProducts = response.data?.content || [];
 
-      const enabledProducts = apiProducts.filter(
-        (item) => item.isEnabled === "Active"
-      );
+      // const enabledProducts = apiProducts.filter(
+      //   (item) => item.isEnabled === "Active"
+      // );
 
-      setProducts(enabledProducts);
+      setProducts(apiProducts);
 
     } catch (error) {
       console.error("Error loading trending products:", error);

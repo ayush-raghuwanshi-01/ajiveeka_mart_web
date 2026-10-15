@@ -327,18 +327,34 @@ const handleRetryToPayment = async (order) => {
     } catch(e){ console.error(e); } finally { setLoadingCustomer(false); }
   };
 
-  /* ── fetch feedback ── */
-  useEffect(() => {
-    if (!selectedOrder?.itemId) return;
-    const run = async () => {
-      setLoadingFeedback(true); setExistingFeedback(null);
-      try {
-        const r = await api.get(`${BASE_URL}/feedback/order-item/${selectedOrder.itemId}`, { validateStatus:(s)=>s===200||s===204 });
-        if (r.status===200) setExistingFeedback(r.data);
-      } catch(e){ console.error(e); } finally { setLoadingFeedback(false); }
-    };
-    run();
-  }, [selectedOrder]);
+ /* ── fetch feedback ── */
+useEffect(() => {
+  if (!selectedOrder?.itemId) return;
+  const run = async () => {
+    setLoadingFeedback(true);
+    setExistingFeedback(null);
+    try {
+      const r = await api.get(`${BASE_URL}/feedback/order-item/${selectedOrder.itemId}`);
+      const feedbackData = r.data?.data;
+
+      if (
+        r.data?.status === true &&
+        feedbackData &&
+        Object.keys(feedbackData).length > 0 &&
+        feedbackData.id != null
+      ) {
+        setExistingFeedback(feedbackData);
+      } else {
+        setExistingFeedback(null); // "No feedback submitted yet..." wale case mein ye chalega
+      }
+    } catch (e) {
+      console.error("Error fetching feedback:", e);
+    } finally {
+      setLoadingFeedback(false);
+    }
+  };
+  run();
+}, [selectedOrder]);
 
   /* ── fetch orders ── */
   useEffect(() => {

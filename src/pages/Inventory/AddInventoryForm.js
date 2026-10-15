@@ -713,11 +713,16 @@ export default function AddInventoryForm() {
 
     if (!formData.has("files")) return;
 
-    await fetch(`${API_BASE}/api/inventory/${inventoryId}/images`, {
-      method: "POST",
-      body: formData,
-      credentials: "include",
-    });
+    // await fetch(`${API_BASE}/api/inventory/${inventoryId}/images`, {
+    //   method: "POST",
+    //   body: formData,
+    //   credentials: "include",
+    // });
+    try {
+      await api.post(`/api/inventory/${inventoryId}/images`, formData);
+    } catch (e) {
+      console.error("Image upload failed", e);
+    }
   };
 
   // const urlToFile = async (url, filename) => {
