@@ -11,7 +11,7 @@ import "./i18n";
 const root = ReactDOM.createRoot(document.getElementById("root"));
 root.render(
   <Provider store={store}>
-<BrowserRouter basename="/aajiveekamart">
+<BrowserRouter basename={process.env.REACT_APP_BASE_PATH || "/"}>
     <App />
 </BrowserRouter>
 
