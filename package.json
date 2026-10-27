@@ -2,6 +2,7 @@
   "name": "ajeevikamart-frontend",
   "version": "0.1.0",
   "private": true,
+  "homepage": "/aajiveekamart",
   "dependencies": {
     "@reduxjs/toolkit": "^2.9.2",
     "@testing-library/dom": "^10.4.1",
@@ -38,7 +39,7 @@
     "build": "react-scripts build",
     "build:dev": "env-cmd -f .env.dev react-scripts build",
     "build:staging": "env-cmd -f .env.staging react-scripts build",
-    "build:production": "react-scripts build",
+    "build:production": "env-cmd -f .env.production react-scripts build",
     "test": "react-scripts test",
     "eject": "react-scripts eject",
     "build:release": "node build-release.js"

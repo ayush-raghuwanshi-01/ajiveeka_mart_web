@@ -52,13 +52,8 @@ api.interceptors.response.use(
 
       SESSION_STORAGE_KEYS.forEach((k) => sessionStorage.removeItem(k));
       LOCAL_STORAGE_KEYS.forEach((k) => localStorage.removeItem(k));
-      // window.location.replace(
-      //   `${process.env.PUBLIC_URL || ""}/login?reason=session_expired`
-      // );
-
-      const basePath = (process.env.REACT_APP_BASE_PATH || "").replace(/\/$/, "");
       window.location.replace(
-        `${basePath}/login?reason=session_expired`
+        `${process.env.PUBLIC_URL || ""}/login?reason=session_expired`
       );
     }
 
