@@ -27,12 +27,16 @@ export default function AddWarehousePage() {
   const [officeList, setOfficeList] = useState([]);
   const [loadingOffices, setLoadingOffices] = useState(true);
   const [submitting, setSubmitting] = useState(false);
+  const [fetchingPin, setFetchingPin] = useState(false);
+  const [pincodeVerified, setPincodeVerified] = useState(false);
 
   const [model, setModel] = useState({
     officeId: "",
     warehouseNameEnglish: "",
     warehouseNameHindi: "",
     address: "",
+    pincode: "",
+    city: "",
     contactPerson: "",
     contactMobile: "",
     createdBy: user?.username || "",
@@ -74,6 +78,15 @@ export default function AddWarehousePage() {
 
       case "address":
         if (value.length > 250) error = "Address must be under 250 characters";
+        break;
+
+      case "pincode":
+        if (!/^[0-9]*$/.test(value)) error = "Only numbers allowed";
+        else if (value.length > 6) error = "Pincode must be 6 digits";
+        break;
+
+      case "city":
+        if (value.length > 100) error = "City must be at most 100 characters";
         break;
 
       case "contactPerson":
@@ -129,6 +142,40 @@ case "contactMobile":
 
     setModel((m) => ({ ...m, [key]: value }));
     setErrs((e) => ({ ...e, [key]: error }));
+    if (key === "pincode") setPincodeVerified(false);
+  };
+
+  const fetchPincode = async () => {
+    const pin = (model.pincode || "").trim();
+    if (!/^\d{6}$/.test(pin)) {
+      setErrs((e) => ({ ...e, pincode: "Enter a valid 6 digit pincode" }));
+      setPincodeVerified(false);
+      return;
+    }
+    try {
+      setFetchingPin(true);
+      const res = await api.get(`/department/pincode/${pin}`);
+      const data = res.data;
+      if (!data || String(data.status).toLowerCase() !== "success") {
+        setPincodeVerified(false);
+        setErrs((e) => ({
+          ...e,
+          pincode: data?.message || "Invalid pincode",
+        }));
+        return;
+      }
+      setPincodeVerified(true);
+      setErrs((e) => ({ ...e, pincode: "" }));
+    } catch (err) {
+      console.error("Pincode lookup failed", err);
+      setPincodeVerified(false);
+      setErrs((e) => ({
+        ...e,
+        pincode: err.response?.data?.message || "Unable to verify pincode",
+      }));
+    } finally {
+      setFetchingPin(false);
+    }
   };
 
   // ---------------- VALIDATION (SUBMIT SAFETY) ----------------
@@ -144,6 +191,15 @@ case "contactMobile":
       e.warehouseNameHindi = "Warehouse name is required in Hindi";
 
     if (!model.address.trim()) e.address = "Address is required";
+
+    if (!/^\d{6}$/.test((model.pincode || "").trim()))
+      e.pincode = "Enter a valid 6 digit pincode";
+    else if (!pincodeVerified)
+      e.pincode = "Please verify pincode before saving";
+
+    if (!model.city.trim()) e.city = "City is required";
+    else if (model.city.trim().length > 100)
+      e.city = "City must be at most 100 characters";
 
     if (!model.contactPerson.trim())
       e.contactPerson = "Contact person is required";
@@ -179,6 +235,8 @@ case "contactMobile":
       warehouseNameEnglish: model.warehouseNameEnglish.trim(),
       warehouseNameHindi: model.warehouseNameHindi.trim(),
       address: model.address.trim(),
+      pincode: model.pincode.trim(),
+      city: model.city.trim(),
       contactPerson: model.contactPerson.trim(),
       contactMobile: model.contactMobile.trim(),
       createdBy: model.createdBy,
@@ -187,6 +245,7 @@ case "contactMobile":
     try {
       setSubmitting(true);
       await api.post("/warehouse/add", payload);
+      setPincodeVerified(false);
       alert("Warehouse created successfully");
       navigate("/admin/viewWarehouse");
       setModel({
@@ -194,6 +253,8 @@ case "contactMobile":
         warehouseNameEnglish: "",
         warehouseNameHindi: "",
         address: "",
+        pincode: "",
+        city: "",
         contactPerson: "",
         contactMobile: "",
         createdBy: user?.username || "",
@@ -304,6 +365,56 @@ case "contactMobile":
               />
               <Form.Control.Feedback type="invalid">
                 {errs.address}
+              </Form.Control.Feedback>
+            </Col>
+
+            <Col md={6}>
+              <Form.Label>
+                Pincode <span className="text-danger">*</span>
+              </Form.Label>
+              <div className="d-flex gap-2">
+                <Form.Control
+                  type="text"
+                  maxLength={6}
+                  value={model.pincode}
+                  onChange={(e) =>
+                    setField("pincode", e.target.value.replace(/\D/g, ""))
+                  }
+                  isInvalid={!!errs.pincode}
+                  isValid={pincodeVerified && !errs.pincode}
+                  style={pink}
+                />
+                <Button
+                  type="button"
+                  disabled={fetchingPin}
+                  style={{ backgroundColor: "#ff66a3", border: "none" }}
+                  onClick={fetchPincode}
+                >
+                  {fetchingPin ? <Spinner size="sm" /> : "Verify"}
+                </Button>
+              </div>
+              {errs.pincode && (
+                <div className="text-danger small mt-1">{errs.pincode}</div>
+              )}
+              {pincodeVerified && !errs.pincode && (
+                <div className="text-success small mt-1">Pincode verified</div>
+              )}
+            </Col>
+
+            <Col md={6}>
+              <Form.Label>
+                City <span className="text-danger">*</span>
+              </Form.Label>
+              <Form.Control
+                type="text"
+                maxLength={100}
+                value={model.city}
+                onChange={(e) => setField("city", e.target.value)}
+                isInvalid={!!errs.city}
+                style={pink}
+              />
+              <Form.Control.Feedback type="invalid">
+                {errs.city}
               </Form.Control.Feedback>
             </Col>
 

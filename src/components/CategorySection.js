@@ -51,10 +51,10 @@ function CategorySection() {
             {t("common.shopByCategories") || "Shop by Categories"}
           </h3>
           <button
-            className="btn btn-outline-primary px-4 rounded-pill fw-semibold"
+            className="btn rounded-pill fw-semibold px-4 view-all-btn"
             onClick={() => navigate("/categories")}
           >
-            {t("common.viewAll") || "View All Categories"}
+            {t("common.viewAll") || "View All"}
           </button>
         </div>
 
@@ -103,6 +103,17 @@ function CategorySection() {
         .hide-scrollbar {
           -ms-overflow-style: none;
           scrollbar-width: none;
+        }
+        .view-all-btn {
+          color: #e91e63;
+          border: 1.5px solid #e91e63;
+          background: transparent;
+          font-size: 0.88rem;
+          transition: all 0.25s ease;
+        }
+        .view-all-btn:hover {
+          background: #e91e63;
+          color: #fff;
         }
         .category-card-modern {
           box-shadow: 0 2px 10px rgba(0,0,0,0.02);

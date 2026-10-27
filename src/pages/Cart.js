@@ -18,7 +18,6 @@ import axios from "axios";
 import {
   FaShoppingCart,
   FaArrowLeft,
-  FaSync,
   FaTrashAlt,
   FaMapMarkerAlt,
   FaUserAlt,
@@ -28,7 +27,6 @@ import {
   FaShieldAlt,
   FaUndo,
   FaHeadset,
-  FaTruck,
   FaCheckCircle,
 } from "react-icons/fa";
 import { MdRadioButtonChecked, MdRadioButtonUnchecked } from "react-icons/md";
@@ -538,9 +536,6 @@ function Cart() {
                     <button className="cart-continue-btn" onClick={() => navigate("/")}>
                       <FaArrowLeft className="me-2" /> Continue Shopping
                     </button>
-                    <button className="cart-update-btn" onClick={() => toast.info("Cart is up to date")}>
-                      <FaSync className="me-2" /> Update Cart
-                    </button>
                   </div>
                 </>
               )}
@@ -647,20 +642,6 @@ function Cart() {
               <div className="cart-summary-row cart-summary-total-row">
                 <span className="cart-summary-total-label">Total Amount</span>
                 <span className="cart-summary-total-val">₹{subtotal.toFixed(2)}</span>
-              </div>
-
-              {/* Free Shipping Progress */}
-              <div className="cart-shipping-progress-wrap">
-                <div className="cart-shipping-progress-msg">
-                  <FaTruck className="cart-truck-icon" />
-                  {amountNeeded > 0
-                    ? <span>Add <strong>₹{amountNeeded.toFixed(0)}</strong> more to unlock free shipping!</span>
-                    : <span>Yay! You've unlocked free shipping.</span>
-                  }
-                </div>
-                <div className="cart-shipping-progress-bar-bg">
-                  <div className="cart-shipping-progress-bar-fill" style={{ width: `${shippingProgress}%` }} />
-                </div>
               </div>
 
               {/* Payment Method */}

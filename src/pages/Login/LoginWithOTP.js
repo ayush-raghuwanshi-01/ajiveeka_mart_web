@@ -79,8 +79,8 @@ const LoginWithOTP = () => {
       setLoading(true);
       // Forgot Password screen — tell backend to skip 2FA (forgotPassword: "true")
       const res = await login(selectedUser.username, otp, true);
-      if (res?.status === "SUCCESS") {
-        loginUser(res);
+      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
+        loginUser(res.data);
         setShowModal(true);
         redirectTimeoutRef.current = setTimeout(() => {
           setShowModal(false);

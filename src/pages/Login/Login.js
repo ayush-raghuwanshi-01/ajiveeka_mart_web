@@ -110,8 +110,8 @@ const LoginPage = () => {
       setLoading(true);
       const res = await login(formData.username.trim(), formData.password);
 
-      if (res?.status === "PENDING_2FA") {
-        setPendingUsername(res.username || formData.username.trim());
+      if (res?.status === true && res?.data?.loginStep === "PENDING_2FA") {
+        setPendingUsername(res.data.username || formData.username.trim());
         setPending2fa(true);
         setOtp("");
         setResendTimer(30);
@@ -119,8 +119,8 @@ const LoginPage = () => {
         return;
       }
 
-      if (res?.status === "SUCCESS") {
-        await completeLogin(res);
+      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
+        await completeLogin(res.data);
       } else {
         toast.error(res?.message || "Login failed.");
         setCaptcha(generateCaptcha());
@@ -150,9 +150,9 @@ const LoginPage = () => {
     try {
       setLoading(true);
       const res = await verifyLogin2fa(pendingUsername, otp);
-      if (res?.status === "SUCCESS") {
+      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
         setPending2fa(false);
-        await completeLogin(res);
+        await completeLogin(res.data);
       } else {
         toast.error(res?.message || "Invalid OTP.");
       }
@@ -168,8 +168,8 @@ const LoginPage = () => {
     try {
       setLoading(true);
       const res = await resendLogin2fa(pendingUsername);
-      if (res?.status === "SUCCESS") {
-        if (res.username) setPendingUsername(res.username);
+      if (res?.status === true) {
+        if (res.data?.username) setPendingUsername(res.data.username);
         setResendTimer(30);
         toast.success(res.message || "OTP resent successfully.");
       } else {

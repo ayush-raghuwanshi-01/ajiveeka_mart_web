@@ -51,7 +51,7 @@ export default function ViewWarehousesPage() {
     if (!search) return rows;
 
     return rows.filter((r) =>
-      `${r.name} ${r.address} ${r.contactPerson} ${r.contactMobile}`
+      `${r.name} ${r.address} ${r.pincode || ""} ${r.city || ""} ${r.contactPerson} ${r.contactMobile}`
         .toLowerCase()
         .includes(search.toLowerCase())
     );
@@ -82,6 +82,14 @@ const tableData = useMemo(() => {
       accessor: "address",
     },
     {
+      header: "Pincode",
+      accessor: "pincode",
+    },
+    {
+      header: "City",
+      accessor: "city",
+    },
+    {
       header: "Contact Person",
       accessor: "contactPerson",
     },
@@ -97,6 +105,8 @@ const tableData = useMemo(() => {
     mapping: [
       { label: "Warehouse Name", key: "name" },
       { label: "Address", key: "address" },
+      { label: "Pincode", key: "pincode" },
+      { label: "City", key: "city" },
       { label: "Contact Person", key: "contactPerson" },
       { label: "Mobile", key: "contactMobile" },
     ],

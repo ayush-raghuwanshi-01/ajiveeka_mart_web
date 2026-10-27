@@ -79,6 +79,7 @@ const DisbursementReport = lazy(() =>
 );
 const PaymentPolicy = lazy(() => import("./pages/PaymentPolicy/PaymentPolicy"));
 const TrendingProductsPage = lazy(() => import("./pages/TrendingProductsPage"));
+const AllCategoriesPage = lazy(() => import("./pages/AllCategoriesPage"));
 const ViewReceipt = lazy(() => import("./pages/Admin/Receipt/ViewReceipt"));
 const ReceiptPrintView = lazy(() => import("./pages/Admin/Receipt/ReceiptPrintView"));
 const ViewInventorySHG = lazy(() => import("./pages/Admin/SHG/ViewInventorySHG"));
@@ -175,6 +176,7 @@ function App() {
             <Route path="/privacypolicy" element={<Layout><PrivacyPolicy /></Layout>} />
             <Route path="/contactus" element={<Layout><ContactUs /></Layout>} />
             <Route path="/trendingproductpage" element={<Layout><TrendingProductsPage /></Layout>} />
+            <Route path="/categories" element={<Layout><AllCategoriesPage /></Layout>} />
 
             {/* Edit Profile */}
             <Route path="/edit-profile" element={<ProtectedRoute><Layout><EditProfile /></Layout></ProtectedRoute>} />

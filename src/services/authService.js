@@ -56,33 +56,35 @@ export const login = async (username, password, isForgotPassword = false) => {
 
   const res = await api.post('/api/auth/user-login', payload);
   const data = res.data;
+  const session = data?.data;
 
   // Only store token on full SUCCESS (not PENDING_2FA)
   //this condition will run in case of forgot password only
-  if (data?.status === "SUCCESS") {
+  if (data?.status === true && session?.loginStep === "SUCCESS") {
     const authHeader = res.headers['authorization'];
     if (authHeader && authHeader.startsWith("Bearer ")) {
       const rawToken = authHeader.substring(7);
       sessionStorage.setItem("authToken", rawToken);
-    } else if (data.token) {
-      sessionStorage.setItem("authToken", data.token);
+    } else if (session.token) {
+      sessionStorage.setItem("authToken", session.token);
     }
   }
 
-  return data; // { username, userId, role, status, token?, demography }
+  return data; // { status, message, data: { loginStep, username, userId, role, token? } }
 };
 
 //  Complete login after 2FA OTP (username + otp)
 export const verifyLogin2fa = async (username, otp) => {
   const res = await api.post('/api/auth/verify-2fa', { username, otp });
   const data = res.data;
+  const session = data?.data;
 
-  if (data?.status === "SUCCESS") {
+  if (data?.status === true && session?.loginStep === "SUCCESS") {
     const authHeader = res.headers['authorization'];
     if (authHeader && authHeader.startsWith("Bearer ")) {
       sessionStorage.setItem("authToken", authHeader.substring(7));
-    } else if (data.token) {
-      sessionStorage.setItem("authToken", data.token);
+    } else if (session.token) {
+      sessionStorage.setItem("authToken", session.token);
     }
   }
 
@@ -109,7 +111,7 @@ export const logout = async () => {
   } catch (e) {
     console.error("Logout API failed:", e);
   } finally {
-    // 🔥 force cleanup
+    //  force cleanup
     //localStorage.removeItem("authToken");
     //localStorage.removeItem("token");
     localStorage.removeItem("user");
@@ -196,8 +198,8 @@ export const AuthProvider = ({ children }) => {
   // Function to handle login success
   const loginUser = async (username, password) => {
     const data = await login(username, password);
-    if (data.status === 'SUCCESS') {
-      setUser(data);
+    if (data?.status === true && data?.data?.loginStep === "SUCCESS") {
+      setUser(data.data);
     }
     return data;
   };
