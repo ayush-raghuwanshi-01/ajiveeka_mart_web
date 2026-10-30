@@ -354,13 +354,11 @@ const Signup = () => {
 
       const data = await response.json();
 
-      if (data.successMessage) {
-        toast.success(data.successMessage);
+      if (data.status === true) {
+        toast.success(data.message);
         setTimeout(() => navigate("/login"), 3000);
-      } else if (data.errorMessage) {
-        toast.error(data.errorMessage);
       } else {
-        toast.error("Something went wrong!");
+        toast.error(data.message || "Something went wrong!");
       }
     } catch (error) {
       console.error("Error:", error);

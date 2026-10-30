@@ -92,11 +92,10 @@ const LoginWithOTP = () => {
     } catch (err) {
       console.error("OTP Verify Error:", err);
       const msg =
-        err.message === "Bad credentials" || err.message.toLowerCase().includes("401")
-          ? "Incorrect OTP."
-          : err.message.toLowerCase().includes("403")
+        err.response?.data?.message ||
+        (err.message?.toLowerCase().includes("403")
           ? "Access denied. Please contact administrator."
-          : "Server error. Try again later.";
+          : "Invalid OTP. Please try again.");
       setError(msg);
     } finally {
       setLoading(false);

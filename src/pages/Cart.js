@@ -98,24 +98,22 @@ function Cart() {
       if (!user) return;
       try {
         setLoadingAddress(true);
-        const userAddressResponse = await api.get(
-          `${APP_URL}/mpmartv/getCustomerDetailsForEditPage?userId=${user.userId}`,
-        );
-        const presentAddress = userAddressResponse?.data?.data?.address?.present
-          ? [{ ...userAddressResponse.data.data.address.present, id: null }]
-          : [];
         const res = await api.get(
           `${APP_URL}/api/customerAddress/getCustomerAddresses?userId=${user.userId}`,
           { withCredentials: true },
         );
-        const savedAddresses = res.data || [];
-        const mergedAddresses = [...presentAddress, ...savedAddresses];
-        setAddresses(mergedAddresses);
-        if (mergedAddresses.length > 0) {
-          setSelectedAddressId(mergedAddresses[0].id);
+        if (res.data?.status === true) {
+          const list = res.data.data || [];
+          setAddresses(list);
+          if (list.length > 0) {
+            setSelectedAddressId(list[0].id);
+          }
+        } else {
+          setAddresses([]);
+          toast.error(res.data?.message || "Unable to fetch addresses");
         }
       } catch (err) {
-        toast.error("Unable to fetch addresses");
+        toast.error(err.response?.data?.message || "Unable to fetch addresses");
       } finally {
         setLoadingAddress(false);
       }
@@ -177,13 +175,19 @@ function Cart() {
         districtId: formData.districtId,
       };
       const res = await api.post(`${APP_URL}/api/customerAddress/addCustomerAddress`, payload, { withCredentials: true });
-      toast.success("Address added successfully");
-      const addedAddress = res.data;
-      setAddresses((prev) => [...prev, addedAddress]);
-      setFetchAddressFlag((prev) => !prev);
-      setShowAddressModal(false);
+      if (res.data?.status === true) {
+        toast.success(res.data.message || "Address added successfully");
+        const addedAddress = res.data.data;
+        if (addedAddress) {
+          setAddresses((prev) => [...prev, addedAddress]);
+        }
+        setFetchAddressFlag((prev) => !prev);
+        setShowAddressModal(false);
+      } else {
+        toast.error(res.data?.message || "Unable to save address");
+      }
     } catch (err) {
-      toast.error("Unable to save address");
+      toast.error(err.response?.data?.message || "Unable to save address");
     } finally {
       setIsSavingAddress(false);
       setFormData({ fullName: "", mobile: "", presentPinCode: "", presentPostOfficeName: "", presentStateName: "", districtId: "", stateId: "", presentDistrictName: "", presentDistrict: "", presentFullAddress: "" });
@@ -262,12 +266,20 @@ function Cart() {
         confirmButtonColor: "#d33",
       });
       if (!result.isConfirmed) return;
-      await api.put(`${APP_URL}/api/customerAddress/deleteCustomerAddress/${addressId}`, { withCredentials: true });
-      setAddresses((prev) => prev.filter((a) => a.id !== addressId));
-      if (selectedAddressId === addressId) setSelectedAddressId(null);
-      toast.success("Address deleted successfully");
+      const res = await api.put(
+        `${APP_URL}/api/customerAddress/deleteCustomerAddress/${addressId}`,
+        null,
+        { withCredentials: true },
+      );
+      if (res.data?.status === true) {
+        setAddresses((prev) => prev.filter((a) => a.id !== addressId));
+        if (selectedAddressId === addressId) setSelectedAddressId(null);
+        toast.success(res.data.message || "Address deleted successfully");
+      } else {
+        toast.error(res.data?.message || "Unable to delete address");
+      }
     } catch (error) {
-      toast.error("Unable to delete address");
+      toast.error(error.response?.data?.message || "Unable to delete address");
     }
   };
 
