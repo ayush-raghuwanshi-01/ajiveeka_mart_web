@@ -1,11 +1,5 @@
 import React, { useState, useEffect } from "react";
-import {
-  Row,
-  Col,
-  Form,
-  Button,
-  Spinner,
-} from "react-bootstrap";
+import { Row, Col, Form, Button, Spinner } from "react-bootstrap";
 import "bootstrap/dist/css/bootstrap.min.css";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
@@ -33,7 +27,6 @@ const Signup = () => {
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
 
-  
   const [isDistrictLoading, setIsDistrictLoading] = useState(false);
 
   // Pincode lookup states
@@ -91,8 +84,6 @@ const Signup = () => {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
-
-
   //convert String to Title case
   const toTitleCase = (str = "") => {
     return str
@@ -101,8 +92,6 @@ const Signup = () => {
       .replace(/\s+/g, " ")
       .replace(/\b\w/g, (char) => char.toUpperCase());
   };
-
-
 
   const resetPresentAddressDerived = () => {
     setPresentPostOffices([]);
@@ -148,7 +137,6 @@ const Signup = () => {
         return;
       }
 
-     
       const districtId = data.districtId;
 
       const stateName = data.state || "";
@@ -217,11 +205,11 @@ const Signup = () => {
     if (!formData.email) return "Please enter Email";
 
     const email = formData.email.trim().toLowerCase();
-  const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
-  if (!emailRegex.test(email)) {
-    return "Invalid Email format";
-  }
+    if (!emailRegex.test(email)) {
+      return "Invalid Email format";
+    }
 
     // Present
     if (!formData.presentPinCode) return "Please enter Present Pin Code";
@@ -382,7 +370,6 @@ const Signup = () => {
 
       {/* Centered form panel */}
       <div className="sp-form-panel">
-  
         <div className="sp-form-card">
           {/* Logo on card */}
           <img
@@ -398,14 +385,16 @@ const Signup = () => {
           <div className="sp-stepper">
             {[1, 2, 3].map((num) => (
               <React.Fragment key={num}>
-                <div className={`sp-step ${step === num ? "sp-step-active" : step > num ? "sp-step-done" : ""}`}>
-                  <div className="sp-step-circle">
-                    {step > num ? "✓" : num}
-                  </div>
+                <div
+                  className={`sp-step ${step === num ? "sp-step-active" : step > num ? "sp-step-done" : ""}`}
+                >
+                  <div className="sp-step-circle">{step > num ? "✓" : num}</div>
                   <span className="sp-step-label">{stepLabels[num - 1]}</span>
                 </div>
                 {num < 3 && (
-                  <div className={`sp-step-line ${step > num ? "sp-step-line-done" : ""}`} />
+                  <div
+                    className={`sp-step-line ${step > num ? "sp-step-line-done" : ""}`}
+                  />
                 )}
               </React.Fragment>
             ))}
@@ -414,9 +403,7 @@ const Signup = () => {
           {/* Step 1 (OTP) - Visible & same */}
           {step === 1 && (
             <Form noValidate validated={validatedStep[1]} onSubmit={handleNext}>
-              <h5 className="sp-section-heading">
-                Mobile Verification
-              </h5>
+              <h5 className="sp-section-heading">Mobile Verification</h5>
 
               <Form.Group className="mb-3">
                 <Form.Label>Mobile Number *</Form.Label>
@@ -439,7 +426,7 @@ const Signup = () => {
                     className="ms-2"
                     variant="primary"
                     disabled={resendTimer > 0}
-                    style={{ height: "38px" }}
+                    style={{ height: "38px", width: "25%" }}
                     onClick={async () => {
                       if (mobile.length !== 10) {
                         toast.error(
@@ -604,27 +591,29 @@ const Signup = () => {
                         //   toast.error("Network error. Please try again later!");
                         // }
                         try {
-  const response = await fetch(
-    `${process.env.REACT_APP_API_URL}/mpmartv/verifyOtp`,
-    {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mobile, otp }),
-    }
-  );
+                          const response = await fetch(
+                            `${process.env.REACT_APP_API_URL}/mpmartv/verifyOtp`,
+                            {
+                              method: "POST",
+                              headers: { "Content-Type": "application/json" },
+                              body: JSON.stringify({ mobile, otp }),
+                            },
+                          );
 
-  const data = await response.json();
+                          const data = await response.json();
 
-  if (data.successMessage) {
-    toast.success("OTP Validated Successfully!");
-    setOtpValidated(true);
-  } else {
-    toast.error(data.errorMessage || "OTP verification failed!");
-    setOtpValidated(false);
-  }
-} catch (error) {
-  toast.error("Network error. Please try again later!");
-}
+                          if (data.successMessage) {
+                            toast.success("OTP Validated Successfully!");
+                            setOtpValidated(true);
+                          } else {
+                            toast.error(
+                              data.errorMessage || "OTP verification failed!",
+                            );
+                            setOtpValidated(false);
+                          }
+                        } catch (error) {
+                          toast.error("Network error. Please try again later!");
+                        }
                       }}
                     >
                       Validate
@@ -720,9 +709,7 @@ const Signup = () => {
                 </Col>
               </Row>
 
-              <h5 className="sp-section-heading mt-4">
-                📞 Contact Details
-              </h5>
+              <h5 className="sp-section-heading mt-4">📞 Contact Details</h5>
               <Row>
                 <Col md={6}>
                   <Form.Group className="mb-3">
@@ -752,9 +739,7 @@ const Signup = () => {
                 </Col>
               </Row>
 
-              <h5 className="sp-section-heading mt-4">
-                🏠 Present Address
-              </h5>
+              <h5 className="sp-section-heading mt-4">🏠 Present Address</h5>
 
               <Row>
                 <Col md={6}>
@@ -875,9 +860,7 @@ const Signup = () => {
                 />
               </Form.Group>
 
-              <h5 className="sp-section-heading mt-4">
-                🏠 Permanent Address
-              </h5>
+              <h5 className="sp-section-heading mt-4">🏠 Permanent Address</h5>
               <Form.Group className="mb-3 form-check">
                 <Form.Check
                   type="checkbox"
@@ -1089,7 +1072,9 @@ const Signup = () => {
                 handleSubmit(e);
               }}
             >
-              <h5 className="sp-section-heading text-center">Login Credentials</h5>
+              <h5 className="sp-section-heading text-center">
+                Login Credentials
+              </h5>
 
               <Form.Group className="mb-3">
                 <Form.Label>Username *</Form.Label>

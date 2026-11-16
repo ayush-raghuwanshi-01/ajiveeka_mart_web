@@ -53,6 +53,7 @@ function ProductList() {
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [categories, setCategories] = useState([]);
+  const [categoryProductCounts, setCategoryProductCounts] = useState({});
 
   const [brand, setBrand] = useState("");
   const [priceRange, setPriceRange] = useState("");
@@ -134,6 +135,67 @@ function ProductList() {
       }
     })();
   }, []);
+
+  // ---------------- Load product count for every active category ----------------
+
+  useEffect(() => {
+    const activeCategories = categories.filter(
+      (category) => category.isEnabled === "Active" && category.id != null
+    );
+
+    if (activeCategories.length === 0) {
+      setCategoryProductCounts({});
+      return;
+    }
+
+    let isCancelled = false;
+
+    const fetchAllCategoryProductCounts = async () => {
+      const countEntries = await Promise.all(
+        activeCategories.map(async (category) => {
+          try {
+            const response = await axios.get(
+              `${apiBase}/mpmart/fetchCategoryWiseInventoryProducts.do/${category.id}`,
+              {
+                params: {
+                  brand: "",
+                  priceRange: "",
+                  sortBy: "",
+                  availability: false,
+                  priceValue: 0,
+                  page: 0,
+                  // Only one product record is requested; totalElements gives the full count.
+                  size: 1,
+                },
+              }
+            );
+
+            const total = Number(
+              response.data?.totalElements ?? response.data?.products?.length ?? 0
+            );
+
+            return [String(category.id), Number.isFinite(total) ? total : null];
+          } catch (error) {
+            console.error(
+              `Error fetching product count for category ${category.id}:`,
+              error
+            );
+            return [String(category.id), null];
+          }
+        })
+      );
+
+      if (!isCancelled) {
+        setCategoryProductCounts(Object.fromEntries(countEntries));
+      }
+    };
+
+    fetchAllCategoryProductCounts();
+
+    return () => {
+      isCancelled = true;
+    };
+  }, [categories, apiBase]);
 
   // ---------------- On route change ----------------
   useEffect(() => {
@@ -391,56 +453,66 @@ const clearFilters = () => {
                         const iconKey = (cat.categoryName || "").toLowerCase().trim();
                         const icon = CATEGORY_ICON_MAP[iconKey] || CATEGORY_ICON_MAP["default"];
                         const isActive = selectedCategoryIds.includes(String(cat.id));
-                        const childCount = (cat.childList || []).filter(
-                          (x) => x.isEnabled === "Active"
-                        ).length;
+                        const productCount = categoryProductCounts[String(cat.id)];
 
                         return (
-                          <li
-                            key={cat.id}
-                            className={`pl-cat-item${isActive ? " pl-cat-item--active" : ""}`}
-                            onClick={() => {
-                              setSelectedCategoryIds([String(cat.id)]);
-                              setSelectedSubCategoryIds([]);
-                              navigate(`/productlist/${cat.id}`);
-                            }}
-                          >
-                            <span className="pl-cat-icon">{icon}</span>
-                            <span className="pl-cat-label">{label}</span>
-                            {childCount > 0 && (
-                              <span className="pl-cat-count">{childCount}</span>
+                          <React.Fragment key={cat.id}>
+                            {/* Parent category row */}
+                            <li
+                              className={`pl-cat-item${isActive ? " pl-cat-item--active" : ""}`}
+                              onClick={() => {
+                                setSelectedCategoryIds([String(cat.id)]);
+                                setSelectedSubCategoryIds([]);
+                                navigate(`/productlist/${cat.id}`);
+                              }}
+                            >
+                              <span className="pl-cat-icon">{icon}</span>
+                              <span className="pl-cat-label">{label}</span>
+                              {productCount !== undefined && productCount !== null && (
+                                <span className="pl-cat-count">{productCount}</span>
+                              )}
+                            </li>
+
+                            {/* Render the selected category's subcategories immediately below it */}
+                            {isActive && (
+                              <li
+                                className="pl-subcat-list-item"
+                                style={{
+                                  listStyle: "none",
+                                  width: "100%",
+                                  margin: 0,
+                                  padding: 0,
+                                }}
+                              >
+                                <div className="pl-subcat-wrapper" style={{ width: "100%" }}>
+                                  <CategoryAccordion
+                                    categories={[cat]}
+                                    selectedCategoryIds={selectedCategoryIds}
+                                    handleCategoryToggle={() => {}}
+                                    selectedSubCategoryIds={selectedSubCategoryIds}
+                                    handleSubCategoryToggle={(subId) => {
+                                      setSelectedSubCategoryIds((prev) => {
+                                        const sid = String(subId);
+                                        const newList = prev.includes(sid)
+                                          ? prev.filter((x) => x !== sid)
+                                          : [...prev, sid];
+
+                                        navigate(
+                                          `/productlist/${selectedCategoryIds[0]}/${newList.join(",")}`
+                                        );
+
+                                        return newList;
+                                      });
+                                    }}
+                                    lang={i18n.language}
+                                  />
+                                </div>
+                              </li>
                             )}
-                          </li>
+                          </React.Fragment>
                         );
                       })}
                   </ul>
-
-                  {/* Sub-categories accordion — shown when a category is active */}
-                  {selectedCategoryIds.length > 0 && (
-                    <div className="pl-subcat-wrapper">
-                      <CategoryAccordion
-                        categories={categories.filter(
-                          (c) => selectedCategoryIds.includes(String(c.id))
-                        )}
-                        selectedCategoryIds={selectedCategoryIds}
-                        handleCategoryToggle={() => {}}
-                        selectedSubCategoryIds={selectedSubCategoryIds}
-                        handleSubCategoryToggle={(subId) => {
-                          setSelectedSubCategoryIds((prev) => {
-                            const sid = String(subId);
-                            const newList = prev.includes(sid)
-                              ? prev.filter((x) => x !== sid)
-                              : [...prev, sid];
-                            navigate(
-                              `/productlist/${selectedCategoryIds[0]}/${newList.join(",")}`
-                            );
-                            return newList;
-                          });
-                        }}
-                        lang={i18n.language}
-                      />
-                    </div>
-                  )}
                 </div>
 
                 <hr className="filter-divider" />
