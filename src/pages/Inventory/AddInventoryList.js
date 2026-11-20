@@ -57,27 +57,37 @@ function AddInventoryList() {
 
   const PAGE_WINDOW = 30;
   const mapInventoryToRow = (item) => ({
-    id: item.pmsId || item.id,
-    productName: item.productName,
-    productNameHindi: item.productNameHindi,
-    categoryName: item.categoryName,
-    subCategoryName: item.subCategoryName,
-    shgGroupCode: item.shgGroupCode,
-    groupName: item.groupName,
-    mobileNo: item.mobileNo,
-    districtName: item.districtName,
-    blockName: item.blockName,
-    priceMRP: item.priceMRP,
-    priceMSP: item.priceMSP,
-    imageUrl:
-      item.imageUrl1 ||
-      item.image1 ||
-      item.image2 ||
-      item.image3 ||
-      "",
-    pmsId: item.pmsId,
-    __raw: item,
-  });
+  id: item.pmsId || item.id,
+
+  productName: item.productName,
+  productNameHindi: item.productNameHindi,
+
+  // Category details
+  categoryId: item.categoryId,
+  categoryName: item.categoryName,
+  categoryNameHindi: item.categoryNameHindi,
+
+  subCategoryId: item.subCategoryId,
+  subCategoryName: item.subCategoryName,
+
+  shgGroupCode: item.shgGroupCode,
+  groupName: item.groupName,
+  mobileNo: item.mobileNo,
+
+  districtName: item.districtName,
+  blockName: item.blockName,
+
+  priceMRP: item.priceMRP,
+  priceMSP: item.priceMSP,
+
+  imageUrl:
+    item.image1 ||
+    item.image2 ||
+    item.image3 ||
+    "",
+
+  pmsId: item.pmsId,
+});
 
   const startPage =
     Math.floor((currentPage - 1) / PAGE_WINDOW) * PAGE_WINDOW + 1;
@@ -125,13 +135,13 @@ function AddInventoryList() {
         ),
       },
       {
-        header: "Category",
-        render: (row) => getCategoryNamesForRow(row.__raw).catName,
-      },
-      {
-        header: "Sub Category",
-        render: (row) => getCategoryNamesForRow(row.__raw).subCatName,
-      },
+  header: "Category",
+  render: (row) => row.categoryName || "-",
+},
+{
+  header: "Sub Category",
+  render: (row) => row.subCategoryName || "-",
+},
       { header: "SHG Code", accessor: "shgGroupCode" },
       { header: "SHG Name", accessor: "groupName" },
       { header: "SHG Mobile", accessor: "mobileNo" },
@@ -140,53 +150,35 @@ function AddInventoryList() {
       { header: "Actual Price", accessor: "priceMRP" },
       // { header: "MSP", accessor: "priceMSP" },
       {
-        header: "Action",
-        render: (row) =>
-          pmsExistMap[row.pmsId] ? (
-            <Button size="sm" variant="secondary" disabled>
-              Added
-            </Button>
-          ) : (
-            // <Button
-            //   size="sm"
-            //   style={{ backgroundColor: "#ff66a3", border: "none" }}
-            //   onClick={() =>
-            //     navigate("/admin/addinventoryform", {
-            //       state: {
-            //         product: row.__raw,
-            //         filters: { categoryId, subCategoryId, districtId },
-            //       },
-            //     })
-            //   }
-            // >
-            //   Add
-            // </Button>
-            <Button
-              size="sm"
-              style={{ backgroundColor: "#ff66a3", border: "none" }}
-              onClick={() =>
-                navigate("/admin/addinventoryform", {
-                  state: {
-                    product: row.__raw,
-                    filters: { categoryId, subCategoryId, districtId },
-                    images: [
-                      row.__raw.image1,
-                      row.__raw.image2,
-                      row.__raw.image3,
-                      row.__raw.image4,
-                      row.__raw.image5,
-                    ],
-                  },
-                })
-              }
-            >
-              Add
-            </Button>
+  header: "Action",
 
-          ),
-      },
+  render: (row) =>
+    pmsExistMap[row.pmsId] ? (
+
+      <Button size="sm" variant="secondary" disabled>
+        Added
+      </Button>
+
+    ) : (
+
+      <Button
+        size="sm"
+        style={{
+          backgroundColor: "#ff66a3",
+          border: "none",
+        }}
+        disabled={!row.pmsId}
+        onClick={() =>
+          navigate(`/admin/addinventoryform/${row.pmsId}`)
+        }
+      >
+        Add
+      </Button>
+
+    ),
+},
     ],
-    [page, size, pmsExistMap, navigate, categoryId, subCategoryId, districtId]
+   [page, size, pmsExistMap, navigate]
   );
 
 
@@ -291,83 +283,7 @@ function AddInventoryList() {
     fetchDistricts();
   }, [reactapp]);
 
-  // --------------- HELPER: CATEGORY / SUBCATEGORY DISPLAY ---------------
-  /**
-   * Backend abhi sirf ek categoryName (child) bhej raha hai.
-   * Yahan se hum master categories se parent dhoondh ke
-   * "Category" = parent, "Sub Category" = child dikhayenge.
-   */
-  const getCategoryNamesForRow = (row) => {
-    let subCatName = row.subCategoryName || row.categoryName || "-";
-    let catName = "-";
-
-    // Agar baad me backend subCategoryId bhejne lage to use yahan use kar sakte ho
-    if (row.subCategoryId) {
-      const parent = categories.find(
-        (c) =>
-          Array.isArray(c.childList) &&
-          c.childList.some((ch) => String(ch.id) === String(row.subCategoryId))
-      );
-      if (parent) {
-        catName = parent.categoryName;
-        const child = parent.childList.find(
-          (ch) => String(ch.id) === String(row.subCategoryId)
-        );
-        if (child) subCatName = child.categoryName;
-      }
-    } else if (row.categoryName) {
-      // current scenario: row.categoryName = child name
-      for (const c of categories) {
-        const childList = Array.isArray(c.childList) ? c.childList : [];
-        if (childList.some((ch) => ch.categoryName === row.categoryName)) {
-          catName = c.categoryName; // parent category
-          subCatName = row.categoryName; // child
-          break;
-        }
-      }
-    }
-
-    return { catName, subCatName };
-  };
-
-  // --------------- FETCH LIST ---------------
-  // const fetchList = async () => {
-  //   setCategoryId("");
-  //   setSubCategoryId("");
-  //   setDistrictId(
-  //     defaultDemo.districtId ? String(defaultDemo.districtId) : ""
-  //   );
-
-  //   setSearch("");
-  //   setPage(0);
-  //   setLoading(true);
-  //   try {
-  //     const categoryCsv = buildCategoryCsv();
-
-  //     const { list, totalRecords } = await fetchSHGProductDetails({
-  //       categoryCsv,
-  //       search: search.trim(),
-  //       district: districtId || "",
-  //       minLimit: page * size,
-  //       maxLimit: size,
-  //     });
-
-  //     const mappedRows = Array.isArray(list)
-  //       ? list.map(mapInventoryToRow)
-  //       : [];
-
-  //     setRows(mappedRows);
-  //     checkPmsIdsExist(mappedRows);
-
-  //     setTotalElements(totalRecords || 0);
-  //   } catch (e) {
-  //     console.error("Fetch SHG product details failed", e);
-  //     setRows([]);
-  //     setTotalElements(0);
-  //   } finally {
-  //     setLoading(false);
-  //   }
-  // };
+ 
   const fetchList = async () => {
     setLoading(true);
 
@@ -398,14 +314,6 @@ function AddInventoryList() {
       setLoading(false);
     }
   };
-
-
-
-  // auto fetch on filter change
-  // useEffect(() => {
-  //   fetchList();
-  //   // eslint-disable-next-line react-hooks/exhaustive-deps
-  // }, [page, categoryId, subCategoryId, districtId]);
 
   useEffect(() => {
     fetchList();
@@ -529,15 +437,6 @@ function AddInventoryList() {
         </Col>
 
         <Col md={3} className="mt-2">
-          {/* <Button
-            variant="outline-danger"
-            onClick={() => {
-              fetchList();
-
-            }}
-          >
-            Clear Filters
-          </Button> */}
           <Button
             variant="outline-danger"
             onClick={() => {

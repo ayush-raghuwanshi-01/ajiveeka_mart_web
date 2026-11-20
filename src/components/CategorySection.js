@@ -79,13 +79,13 @@ function CategorySection() {
                 }}
               >
                 <Link
-                  to={`/productlist/${cat.categoryName}`}
+                  to={`/productlist/${cat.id}`}
                   className="text-decoration-none"
                 >
                   <Card
                     className="border-0 h-100 category-card-modern"
                     style={{
-                      backgroundColor: "#faf6f4", // Light beige from mockup
+                      backgroundColor: "#faf6f4", 
                       borderRadius: "14px",
                       overflow: "hidden",
                       transition: "all 0.3s ease",

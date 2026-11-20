@@ -98,13 +98,13 @@ const LoginPage = () => {
 
     if (!formData.username.trim()) { toast.error("Please enter username."); return; }
     if (!formData.password?.trim()) { toast.error("Please enter password."); return; }
-    if (!formData.captcha.trim() && isValidationNeeded) { toast.error("Please enter captcha."); return; }
-    if (formData.captcha.trim().toUpperCase() !== captcha && isValidationNeeded) {
-      toast.error("Invalid captcha. Please try again.");
-      setCaptcha(generateCaptcha());
-      setFormData({ ...formData, captcha: "" });
-      return;
-    }
+     if (!formData.captcha.trim() && isValidationNeeded) { toast.error("Please enter captcha."); return; }
+     if (formData.captcha.trim().toUpperCase() !== captcha && isValidationNeeded) {
+       toast.error("Invalid captcha. Please try again.");
+       setCaptcha(generateCaptcha());
+       setFormData({ ...formData, captcha: "" });
+       return;
+     }
 
     try {
       setLoading(true);
@@ -287,38 +287,62 @@ const LoginPage = () => {
               </div>
 
               {/* Password */}
-              <div className="lp-form-group">
-                <div className="lp-label-row">
-                  <label className="lp-label" style={{ marginBottom: 0 }}>Password</label>
-                  <button type="button" className="lp-forgot-link" onClick={() => navigate("/forgotpassword")}>
-                    Forgot Password?
-                  </button>
+             
+{/* Password */}
+<div className="lp-form-group">
+  <div className="lp-label-row">
+    <label className="lp-label" style={{ marginBottom: 0 }}>
+      Password
+    </label>
 
-                  <button type="button" className="lp-forgot-link" onClick={() => navigate("/loginwithotp")}>
-                    Login with otp
-                  </button>
-                </div>
-                <div className="lp-input-wrap">
-                  <span className="lp-input-adorn"><FaLock /></span>
-                  <input
-                    className="lp-input"
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter password"
-                    value={formData.password || ""}
-                    onChange={(e) => setFormData({ ...formData, password: e.target.value })}
-                    autoComplete="current-password"
-                    disabled={loading}
-                  />
-                  <button
-                    type="button"
-                    className="lp-eye-btn"
-                    onClick={() => setShowPassword(!showPassword)}
-                    aria-label={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <FaEyeSlash /> : <FaEye />}
-                  </button>
-                </div>
-              </div>
+    <button
+      type="button"
+      className="lp-forgot-link"
+      onClick={() => navigate("/forgotpassword")}
+    >
+      Forgot Password?
+    </button>
+  </div>
+
+  <div className="lp-input-wrap">
+    <span className="lp-input-adorn">
+      <FaLock />
+    </span>
+
+    <input
+      className="lp-input"
+      type={showPassword ? "text" : "password"}
+      placeholder="Enter password"
+      value={formData.password || ""}
+      onChange={(e) =>
+        setFormData({ ...formData, password: e.target.value })
+      }
+      autoComplete="current-password"
+      disabled={loading}
+    />
+
+    <button
+      type="button"
+      className="lp-eye-btn"
+      onClick={() => setShowPassword(!showPassword)}
+      aria-label={showPassword ? "Hide password" : "Show password"}
+    >
+      {showPassword ? <FaEyeSlash /> : <FaEye />}
+    </button>
+  </div>
+
+  {/* Login with OTP */}
+  <div className="lp-otp-option">
+    <span>Use your OTP as a password</span>
+    <button
+      type="button"
+      onClick={() => navigate("/loginwithotp")}
+    >
+      Login with OTP
+    </button>
+  </div>
+</div>
+
 
               {/* Captcha */}
               <div className="lp-form-group">

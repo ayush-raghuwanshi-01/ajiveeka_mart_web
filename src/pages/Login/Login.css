@@ -490,3 +490,40 @@
   .lp-footer { gap: 1rem; padding: 0.75rem 1rem; }
   .lp-footer-item { flex: 1 1 42%; }
 }
+.lp-otp-option {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-top: 9px;
+  font-size: 13px;
+  flex-wrap: wrap;
+}
+
+.lp-otp-option span {
+  color: #777;
+}
+
+.lp-otp-option button {
+  border: none;
+  background: transparent;
+  color: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: none;
+}
+
+
+/* Keep both login links in the same pink color */
+.lp-forgot-link,
+.lp-otp-option button {
+  color: #ed168c !important;
+  font-weight: 600;
+}
+
+.lp-forgot-link:hover,
+.lp-otp-option button:hover {
+  color: #c90070 !important;
+  text-decoration: underline;
+}

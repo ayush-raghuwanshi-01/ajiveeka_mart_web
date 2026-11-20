@@ -1,23 +1,11 @@
 import React, { useEffect, useMemo, useState, useContext } from "react";
-import {
-  Container,
-  Row,
-  Col,
-  Card,
-  Form,
-  Button,
-  InputGroup,
-  Spinner,
-} from "react-bootstrap";
-import { useLocation, useNavigate } from "react-router-dom";
+import {Container,  Row, Col, Card,Form,  Button,InputGroup,Spinner,} from "react-bootstrap";
+import { useNavigate, useParams } from "react-router-dom";
 import { AuthContext } from "../../context/AuthContext";
-// import { httpGet, httpPost } from "../../services/inventoryService";
 import { getCategories } from "../../services/categoryService";
 import api from "../../services/api";
 import Swal from "sweetalert2";
-
 import { createReceipt } from "../../services/receiptService";
-
 import { round2 } from "../../utils/priceUtils";
 const imageBoxStyle = (active, hasImage, disabled) => ({
   width: 120,
@@ -33,10 +21,8 @@ const imageBoxStyle = (active, hasImage, disabled) => ({
   transition: "all 0.2s ease",
   boxShadow: hasImage ? "0 6px 14px rgba(214,51,132,0.15)" : "none",
 });
-
 const pink = { borderColor: "#d63384" };
 const API_BASE = process.env.REACT_APP_API_URL;
-
 const DIMENSION_UNITS = [
   { value: "CM", label: "Centimeter (CM)" },
   { value: "M", label: "Meter (M)" },
@@ -45,22 +31,20 @@ const WEIGHT_UNITS = [
   { value: "G", label: "Gram (G)" },
   { value: "KG", label: "Kilo Gram (KG)" },
 ];
-
 const num = (v) =>
   v === "" || v === null || v === undefined ? null : Number(v);
 const isNum = (v) =>
   v !== "" && v !== null && v !== undefined && !isNaN(Number(v));
 const inRange = (v, min, max) =>
   isNum(v) && Number(v) >= min && Number(v) <= max;
-
 export default function AddInventoryForm() {
   const navigate = useNavigate();
-  const { state } = useLocation(); // { product, filters }
+  const { id } = useParams();
   const { demography } = useContext(AuthContext);
-
-  const product = state?.product || {};
-  const prevFilters = state?.filters || {};
-
+  // Product details API response
+  const [product, setProduct] = useState(null);
+  const [productLoading, setProductLoading] = useState(true);
+  const [productError, setProductError] = useState("");
   //New state add karo (5 checkboxes ke liye)
   const [replaceImage, setReplaceImage] = useState([
     false,
@@ -69,7 +53,6 @@ export default function AddInventoryForm() {
     false,
     false,
   ]);
-
   const [originalImages, setOriginalImages] = useState([
     null,
     null,
@@ -77,7 +60,6 @@ export default function AddInventoryForm() {
     null,
     null,
   ]);
-
   // demography defaults
   const { districtId, blockId } = useMemo(() => {
     const d = demography || {};
@@ -86,73 +68,124 @@ export default function AddInventoryForm() {
       blockId: d?.blockDemographyId || d?.blockId || "",
     };
   }, [demography]);
-
   // master lists
   const [categories, setCategories] = useState([]);
   const [subcats, setSubcats] = useState([]);
   const [loadingCats, setLoadingCats] = useState(true);
-
   // warehouses
   const [warehouses, setWarehouses] = useState([]);
   const [loadingWarehouses, setLoadingWarehouses] = useState(true);
-
-  // form model (IDs will be posted)
   const [model, setModel] = useState({
     warehouseId: "1",
-    // classification
     categoryId: "",
     subCategoryId: "",
-    // required ids from product
-    productMasterId: product?.productMasterId || "",
-    productMappingId: product?.pmsId || "",
-    // supplier (SHG)
-    supplierId: product?.shgGroupCode || "",
-    supplierEntityType: "3", // SHG
-    // pricing/info
-    uomId: product?.uomId || "",
+    productMasterId: "",
+    productMappingId: "",
+    supplierId: "",
+    supplierEntityType: "3",
+    uomId: "",
     batchNo: "",
     hsnCode: "",
     gstSgstPercent: "",
     gstCgstPercent: "",
     gstIgstPercent: "",
-    mrp: product?.priceMRP ?? "",
-    msp: product?.priceMSP ?? "",
-   salePrice: product?.priceMRP ?? "",
-
+    mrp: "",
+    msp: "",
+    salePrice: "",
     discountPercent: "",
-    quantityTotal: product?.quantity ?? "",
-    minQuantity: product?.minQuantity ?? "",
-    maxQuantity: product?.maxQuantity ?? "",
+    quantityTotal: "",
+    minQuantity: "",
+    maxQuantity: "",
     packageLength: "",
     packageWidth: "",
     packageHeight: "",
     packageWeight: "",
     dimensionUnit: "CM",
     weightUnit: "KG",
-    //quantityReserved: 0,
   });
-
+  // -----------------------------------------------------
+  // FETCH PRODUCT DETAILS BY PMS ID
+  // -----------------------------------------------------
+  useEffect(() => {
+    let isMounted = true;
+    const fetchProductDetails = async () => {
+      try {
+        setProductLoading(true);
+        setProductError("");
+        if (!id) {
+          throw new Error("Product mapping ID is missing.");
+        }
+        const response = await api.get(
+          `/mpmart/fetchSHGProductDetailById/${id}`,
+        );
+        const data = response?.data;
+        if (!data || typeof data !== "object" || Array.isArray(data)) {
+          throw new Error("Invalid product details received.");
+        }
+        if (!isMounted) return;
+        // Store complete product response
+        setProduct(data);
+        // Populate form fields
+        setModel((prev) => ({
+          ...prev,
+          categoryId:
+            data.categoryId !== null && data.categoryId !== undefined
+              ? String(data.categoryId)
+              : "",
+          subCategoryId:
+            data.subCategoryId !== null && data.subCategoryId !== undefined
+              ? String(data.subCategoryId)
+              : "",
+          productMasterId: data.productMasterId ?? "",
+          // PMS ID from API response
+          productMappingId: data.pmsId ?? "",
+          supplierId: data.shgGroupCode ?? "",
+          uomId:
+            data.uomId !== null && data.uomId !== undefined
+              ? String(data.uomId)
+              : "",
+          mrp: data.priceMRP ?? "",
+          msp: data.priceMSP ?? "",
+          salePrice: data.priceMRP ?? "",
+          quantityTotal: data.quantity ?? "",
+          minQuantity: data.minQuantity ?? "",
+          maxQuantity: data.maxQuantity ?? "",
+        }));
+      } catch (error) {
+        console.error("Failed to fetch product details:", error);
+        if (isMounted) {
+          setProductError(
+            error?.response?.data?.message ||
+              error.message ||
+              "Unable to load product details.",
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setProductLoading(false);
+        }
+      }
+    };
+    fetchProductDetails();
+    return () => {
+      isMounted = false;
+    };
+  }, [id]);
   // Units
   const [units, setUnits] = useState([]);
-
-  // UI labels for read-only name display
   const [labels, setLabels] = useState({
-    categoryName: product?.categoryName || "",
-    subCategoryName: product?.subCategoryName || "",
-    productMasterName: product?.productName || "",
+    categoryName: "",
+    subCategoryName: "",
+    productMasterName: "",
     supplierMappingName: "",
   });
-
   const [errs, setErrs] = useState({});
   const [submitting, setSubmitting] = useState(false);
-
   // ------------- IMAGES STATE (5 SLOTS) -------------
   const [images, setImages] = useState([null, null, null, null, null]);
-
   const handleImageUpload = (e, index) => {
     const file = e.target.files[0];
     if (!file) return;
-
     const updated = [...images];
     updated[index] = {
       file,
@@ -160,24 +193,34 @@ export default function AddInventoryForm() {
     };
     setImages(updated);
   };
-
   const hasAnyImage = images.some((img) => img && (img.file || img.preview));
-
-  const initialImagesFromState = state?.images || [];
-
+  // -----------------------------------------------------
+  // LOAD PRODUCT IMAGES FROM DETAIL API
+  // -----------------------------------------------------
   useEffect(() => {
-    if (initialImagesFromState.length) {
-      const imgs = [null, null, null, null, null].map((_, i) => {
-        const url = initialImagesFromState[i];
-        return url
-          ? { file: null, preview: `${API_BASE}${url}` } // sirf preview ke liye
-          : null;
-      });
-      setImages(imgs);
-      setOriginalImages(imgs); // ← yahan bhi set kar do originalImages
-    }
-  }, [initialImagesFromState]);
-
+    if (!product) return;
+    const imageUrls = [
+      product.image1,
+      product.image2,
+      product.image3,
+      product.image4,
+      product.image5,
+    ];
+    const baseUrl = (API_BASE || "").replace(/\/$/, "");
+    const imgs = imageUrls.map((url) => {
+      if (!url) return null;
+      const preview = /^https?:\/\//i.test(url)
+        ? url
+        : `${baseUrl}${url.startsWith("/") ? "" : "/"}${url}`;
+      return {
+        file: null,
+        preview,
+      };
+    });
+    setImages(imgs);
+    setOriginalImages(imgs);
+    setReplaceImage([false, false, false, false, false]);
+  }, [product]);
   // -----------------------------------------------------
   // LOAD UNITS
   // -----------------------------------------------------
@@ -189,244 +232,171 @@ export default function AddInventoryForm() {
       console.error("Error loading units", err);
     }
   };
-
   const handleGstChange = (value) => {
     // allow empty, digits, and decimal typing
     if (!/^\d*\.?\d*$/.test(value)) return;
-
     setModel((m) => ({
       ...m,
       gstSgstPercent: value,
       gstCgstPercent: value,
     }));
   };
+  // Use the IGST rate stored in the selected category master record.
+  // Do not calculate IGST by adding SGST + CGST; the master has its own IGST value.
   const computedIgst = useMemo(() => {
+    if (!isNum(model.gstIgstPercent)) return "";
+    return Number(model.gstIgstPercent).toFixed(2);
+  }, [model.gstIgstPercent]);
+  
+  const priceBreakup = useMemo(() => {
+    const mrp = Number(model.mrp);
+    const discountPercent = Number(model.discountPercent);
     const sgst = Number(model.gstSgstPercent);
     const cgst = Number(model.gstCgstPercent);
-
-    // allow empty / partial typing
-    if (isNaN(sgst) || isNaN(cgst)) return "";
-
-    return (sgst + cgst).toFixed(2);
-  }, [model.gstSgstPercent, model.gstCgstPercent]);
-
-  // const priceBreakup = useMemo(() => {
-  //   const msp = Number(model.msp);
-  //   const discountPercent = Number(model.discountPercent);
-  //   const sgst = Number(model.gstSgstPercent);
-  //   const cgst = Number(model.gstCgstPercent);
-  //   const igst = Number(computedIgst);
-
-  //   if (isNaN(msp) || msp <= 0) {
-  //     return {
-  //       discountAmount: 0,
-  //       basePrice: 0,
-  //       sgstAmount: 0,
-  //       cgstAmount: 0,
-  //       igstAmount: 0,
-  //       totalGstAmount: 0,
-  //       salePrice: 0,
-  //     };
-  //   }
-
-  //   // 1️⃣ Discount
-  //   const discountAmount = discountPercent
-  //     ? round2((msp * discountPercent) / 100)
-  //     : 0;
-
-  //   // 2️⃣ Base Price
-  //   const basePrice = round2(msp - discountAmount);
-
-  //   // 3️⃣ GST breakup
-  //   const sgstAmount = sgst ? round2((basePrice * sgst) / 100) : 0;
-  //   const cgstAmount = cgst ? round2((basePrice * cgst) / 100) : 0;
-  //   const igstAmount = igst ? round2((basePrice * igst) / 100) : 0;
-
-  //   // 👉 default same-state: SGST + CGST
-  //   const totalGstAmount = round2(sgstAmount + cgstAmount);
-
-  //   // 4️⃣ Final Sale Price
-  //   const salePrice = round2(basePrice + totalGstAmount);
-
-  //   return {
-  //     discountAmount,
-  //     basePrice,
-  //     sgstAmount,
-  //     cgstAmount,
-  //     igstAmount,
-  //     totalGstAmount,
-  //     salePrice,
-  //   };
-  // }, [
-  //   model.msp,
-  //   model.discountPercent,
-  //   model.gstSgstPercent,
-  //   model.gstCgstPercent,
-  //   computedIgst,
-  // ]);
-
-  const priceBreakup = useMemo(() => {
-  const mrp = Number(model.mrp);
-  const discountPercent = Number(model.discountPercent);
-  const sgst = Number(model.gstSgstPercent);
-  const cgst = Number(model.gstCgstPercent);
-  const igst = Number(computedIgst);
-
-  if (isNaN(mrp) || mrp <= 0) {
+    const igst = Number(computedIgst);
+    if (isNaN(mrp) || mrp <= 0) {
+      return {
+        discountAmount: 0,
+        basePrice: 0,
+        sgstAmount: 0,
+        cgstAmount: 0,
+        igstAmount: 0,
+        totalGstAmount: 0,
+        salePrice: 0,
+      };
+    }
+    // 1️⃣ GST on MRP
+    const sgstAmount = sgst ? round2((mrp * sgst) / 100) : 0;
+    const cgstAmount = cgst ? round2((mrp * cgst) / 100) : 0;
+    const igstAmount = igst ? round2((mrp * igst) / 100) : 0;
+    // same-state case
+    const totalGstAmount = round2(sgstAmount + cgstAmount);
+    // 2️⃣ Price after GST
+    const priceAfterGst = round2(mrp + totalGstAmount);
+    // 3️⃣ Discount on GST inclusive price
+    const discountAmount = discountPercent
+      ? round2((priceAfterGst * discountPercent) / 100)
+      : 0;
+    // 4️⃣ Final Sale Price
+    const salePrice = round2(priceAfterGst - discountAmount);
     return {
-      discountAmount: 0,
-      basePrice: 0,
-      sgstAmount: 0,
-      cgstAmount: 0,
-      igstAmount: 0,
-      totalGstAmount: 0,
-      salePrice: 0,
+      discountAmount,
+      basePrice: priceAfterGst, // renamed meaning
+      sgstAmount,
+      cgstAmount,
+      igstAmount,
+      totalGstAmount,
+      salePrice,
     };
-  }
-
-  // 1️⃣ GST on MRP
-  const sgstAmount = sgst ? round2((mrp * sgst) / 100) : 0;
-  const cgstAmount = cgst ? round2((mrp * cgst) / 100) : 0;
-  const igstAmount = igst ? round2((mrp * igst) / 100) : 0;
-
-  // same-state case
-  const totalGstAmount = round2(sgstAmount + cgstAmount);
-
-  // 2️⃣ Price after GST
-  const priceAfterGst = round2(mrp + totalGstAmount);
-
-  // 3️⃣ Discount on GST inclusive price
-  const discountAmount = discountPercent
-    ? round2((priceAfterGst * discountPercent) / 100)
-    : 0;
-
-  // 4️⃣ Final Sale Price
-  const salePrice = round2(priceAfterGst - discountAmount);
-
-  return {
-    discountAmount,
-    basePrice: priceAfterGst, // renamed meaning
-    sgstAmount,
-    cgstAmount,
-    igstAmount,
-    totalGstAmount,
-    salePrice,
-  };
-}, [
-  model.mrp,
-  model.discountPercent,
-  model.gstSgstPercent,
-  model.gstCgstPercent,
-  computedIgst,
-]);
-
-
+  }, [
+    model.mrp,
+    model.discountPercent,
+    model.gstSgstPercent,
+    model.gstCgstPercent,
+    computedIgst,
+  ]);
   useEffect(() => {
     setModel((m) => ({
       ...m,
       salePrice: priceBreakup.salePrice,
     }));
   }, [priceBreakup.salePrice]);
-
   useEffect(() => {
     loadUnits(); // always load units
   }, []);
-
   // ---------------- LOAD CATEGORIES ----------------
+  // Category master is still required for dropdown options and HSN/GST details.
+  // Category IDs themselves now come directly from fetchSHGProductDetails API.
   useEffect(() => {
-    (async () => {
+    const loadCategories = async () => {
       setLoadingCats(true);
       try {
         const cats = await getCategories();
         const safe = Array.isArray(cats) ? cats : [];
         setCategories(safe);
-
-        if (product?.categoryName) {
-          const pName = String(product.categoryName).trim().toLowerCase();
-          let foundCat = null;
-
-          for (const c of safe) {
-            const cn = (c.categoryName || "").toLowerCase();
-            const cnh = (c.categoryNameHindi || "").toLowerCase();
-            if (cn === pName || cnh === pName) {
-              foundCat = c;
-              break;
-            }
-
-            if (Array.isArray(c.childList)) {
-              const hit = c.childList.find((s) => {
-                const sn = (s.categoryName || "").toLowerCase();
-                const snh = (s.categoryNameHindi || "").toLowerCase();
-                return sn === pName || snh === pName;
-              });
-              if (hit) {
-                foundCat = c;
-                setSubcats(
-                  c.childList.map((s) => ({ id: s.id, name: s.categoryName })),
-                );
-                setModel((m) => ({
-                  ...m,
-                  categoryId: String(c.id),
-                  subCategoryId: String(hit.id),
-                }));
-                setLabels((L) => ({
-                  ...L,
-                  categoryName: c.categoryName || "",
-                  subCategoryName: hit.categoryName || "",
-                }));
-                return;
-              }
-            }
-          }
-
-          if (foundCat) {
-            setModel((m) => ({ ...m, categoryId: String(foundCat.id) }));
-            setSubcats(
-              Array.isArray(foundCat.childList)
-                ? foundCat.childList.map((s) => ({
-                    id: s.id,
-                    name: s.categoryName,
-                  }))
-                : [],
-            );
-            setLabels((L) => ({
-              ...L,
-              categoryName: foundCat.categoryName || "",
-            }));
-          }
-        }
       } catch (e) {
         console.error("Failed to load categories", e);
         setCategories([]);
       } finally {
         setLoadingCats(false);
       }
-    })();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    };
+    loadCategories();
   }, []);
-
-  // When user manually changes category, refresh subcats and clear selected subcat
+  // ---------------- CATEGORY -> SUBCATEGORY + GST ----------------
+  // Dropdown options come from the selected parent's childList.
+  // HSN is taken from the selected subcategory, but GST rates are ALWAYS
+  // taken from the selected PARENT category (trade_category parent row).
   useEffect(() => {
+    // Wait until the category master API has completed.
+    if (loadingCats) return;
+    const clearTaxFields = () => ({
+      hsnCode: "",
+      gstSgstPercent: "",
+      gstCgstPercent: "",
+      gstIgstPercent: "",
+    });
     if (!model.categoryId) {
       setSubcats([]);
-      setModel((m) => ({ ...m, subCategoryId: "" }));
       setLabels((L) => ({
         ...L,
         categoryName: "",
         subCategoryName: "",
       }));
+      setModel((m) => ({
+        ...m,
+        subCategoryId: "",
+        ...clearTaxFields(),
+      }));
       return;
     }
-    const cat = categories.find(
+    const selectedCategory = categories.find(
       (c) => String(c.id) === String(model.categoryId),
     );
-    const children = Array.isArray(cat?.childList) ? cat.childList : [];
-    setSubcats(children.map((s) => ({ id: s.id, name: s.categoryName })));
-    setLabels((L) => ({ ...L, categoryName: cat?.categoryName || "" }));
-    setModel((m) => ({ ...m, subCategoryId: "" }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [model.categoryId, categories]);
-
+    if (!selectedCategory) {
+      setSubcats([]);
+      setLabels((L) => ({
+        ...L,
+        categoryName: "",
+        subCategoryName: "",
+      }));
+      setModel((m) => ({
+        ...m,
+        subCategoryId: "",
+        ...clearTaxFields(),
+      }));
+      return;
+    }
+    const children = Array.isArray(selectedCategory.childList)
+      ? selectedCategory.childList
+      : [];
+    setSubcats(
+      children.map((child) => ({
+        id: String(child.id),
+        name: child.categoryName,
+      })),
+    );
+    const selectedSubCategory = children.find(
+      (child) => String(child.id) === String(model.subCategoryId),
+    );
+    setLabels((L) => ({
+      ...L,
+      categoryName: selectedCategory.categoryName || "",
+      subCategoryName: selectedSubCategory?.categoryName || "",
+    }));
+    // Important:
+    // HSN and GST rates belong to the selected PARENT category.
+    // - GST SGST/CGST/IGST belongs to the PARENT category.
+    // - Parent GST is also populated immediately when parent category changes,
+    //   even before the user selects a subcategory.
+    setModel((m) => ({
+      ...m,
+      hsnCode: selectedCategory?.hsnCode ?? "",
+      gstSgstPercent: selectedCategory.sgst ?? "",
+      gstCgstPercent: selectedCategory.cgst ?? "",
+      gstIgstPercent: selectedCategory.igst ?? "",
+    }));
+  }, [model.categoryId, model.subCategoryId, categories, loadingCats]);
   // Supplier mapping label
   useEffect(() => {
     const label = [
@@ -446,7 +416,6 @@ export default function AddInventoryForm() {
       supplierMappingName: label,
     }));
   }, [product]);
-
   // Load warehouses for current district/block
   useEffect(() => {
     (async () => {
@@ -481,12 +450,10 @@ export default function AddInventoryForm() {
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [districtId, blockId]);
-
   const toggleReplace = (index) => {
     const updated = [...replaceImage];
     updated[index] = !updated[index];
     setReplaceImage(updated);
-
     if (updated[index]) {
       // Checkbox tick hua → image hatao
       setImages((prev) => {
@@ -503,33 +470,26 @@ export default function AddInventoryForm() {
       });
     }
   };
-
   const setField = (k, v) => setModel((m) => ({ ...m, [k]: v }));
-
   const validate = () => {
     const e = {};
-
     // Category mandatory
     if (!model.categoryId) {
       e.categoryId = "Category is required.";
     }
-
     // Sub Category mandatory
     if (!model.subCategoryId) {
       e.subCategoryId = "Sub Category is required.";
     }
-
     if (!model.warehouseId) e.warehouseId = "Warehouse is required.";
     if (!model.productMasterId)
       e.productMasterId = "Product Master ID is required.";
     if (!model.productMappingId)
       e.productMappingId = "Supplier Mapping (PMS) ID is required.";
     if (!model.supplierId) e.supplierId = "SHG Code / Supplier ID is required.";
-
     if (model.hsnCode && !/^\d{4,8}$/.test(String(model.hsnCode).trim())) {
       e.hsnCode = "HSN must be 4–8 digits.";
     }
-
     [
       "gstSgstPercent",
       // "gstCgstPercent",
@@ -537,10 +497,8 @@ export default function AddInventoryForm() {
       "discountPercent",
     ].forEach((k) => {
       const v = model[k];
-
       if (v !== "" && v !== null && v !== undefined) {
         const num = Number(v);
-
         if (!inRange(v, 0, Number.MAX_SAFE_INTEGER)) {
           e[k] = "Must be a non-negative number.";
         } else if (num < 0) {
@@ -553,7 +511,6 @@ export default function AddInventoryForm() {
         e[k] = "Enter a value";
       }
     });
-
     ["mrp", "salePrice"].forEach((k) => {
       const v = model[k];
       if (v !== "" && v !== null && v !== undefined) {
@@ -564,7 +521,6 @@ export default function AddInventoryForm() {
         e[k] = "Enter a value";
       }
     });
-
     if (
       model.quantityTotal === "" ||
       model.quantityTotal === null ||
@@ -575,12 +531,10 @@ export default function AddInventoryForm() {
     } else if (Number(model.quantityTotal) < 0) {
       e.quantityTotal = "Quantity Total cannot be negative.";
     }
-
     // ---- Quantity validations ----
     const totalQty = Number(model.quantityTotal);
     const minQty = Number(model.minQuantity);
     const maxQty = Number(model.maxQuantity);
-
     // Min Quantity
     if (
       model.minQuantity === "" ||
@@ -597,7 +551,6 @@ export default function AddInventoryForm() {
         e.minQuantity = "Min Quantity cannot be greater than Total Quantity.";
       }
     }
-
     // Max Quantity
     if (
       model.maxQuantity === "" ||
@@ -614,25 +567,10 @@ export default function AddInventoryForm() {
         e.maxQuantity = "Max Quantity cannot be less than Min Quantity.";
       }
     }
-
-    // if (model.quantityReserved !== "" && model.quantityReserved !== null) {
-    //   if (
-    //     isNaN(Number(model.quantityReserved)) ||
-    //     Number(model.quantityReserved) < 0
-    //   ) {
-    //     e.quantityReserved = "Reserved quantity must be ≥ 0.";
-    //   } else if (
-    //     Number(model.quantityReserved) > Number(model.quantityTotal || 0)
-    //   ) {
-    //     e.quantityReserved = "Reserved cannot exceed Total.";
-    //   }
-    // }
-
-    // At least 1 image required
+   
     if (!hasAnyImage) {
       e.images = "Please upload at least 1 product image.";
     }
-
     const dimFields = [
       ["packageLength", "Length"],
       ["packageWidth", "Width"],
@@ -646,94 +584,48 @@ export default function AddInventoryForm() {
         e[key] = `${label} must be greater than 0.`;
       }
     });
-
     if (!model.dimensionUnit) {
       e.dimensionUnit = "Please select a dimension unit (CM or Meter).";
     }
-
     const wt = model.packageWeight;
     if (wt === "" || wt === null || wt === undefined || isNaN(Number(wt))) {
       e.packageWeight = "Weight is required.";
     } else if (Number(wt) <= 0) {
       e.packageWeight = "Weight must be greater than 0.";
     }
-
     if (!model.weightUnit) {
       e.weightUnit = "Please select a weight unit (Gram or KG).";
     }
-
     setErrs(e);
     return Object.keys(e).length === 0;
   };
-
-  // ------------- uploadImages helper (use fetch + FormData) -------------
-  // const uploadImages = async (inventoryId) => {
-  //   const formData = new FormData();
-
-  //   for (let i = 0; i < images.length; i++) {
-  //     const img = images[i];
-
-  //     if (!img) continue;
-
-  //     if (img.file) {
-  //       // User uploaded new image
-  //       formData.append("files", img.file);
-  //     } else if (img.preview && img.preview.startsWith("http")) {
-  //       // populate image → convert preview URL to File
-  //       const file = await urlToFile(img.preview, `image${i + 1}.jpg`);
-  //       formData.append("files", file);
-  //     }
-  //   }
-
-  //   try {
-  //     await fetch(`${API_BASE}/api/inventory/${inventoryId}/images`, {
-  //       method: "POST",
-  //       body: formData,
-  //       credentials: "include",
-  //     });
-  //   } catch (e) {
-  //     console.error("Image upload failed", e);
-  //   }
-  // };
+  
   const uploadImages = async (inventoryId) => {
     const formData = new FormData();
-
     for (let i = 0; i < images.length; i++) {
       const img = images[i];
       if (!img?.file) continue;
-
-      // ✅ upload if:
-      // 1) original image nahi thi (new upload)
-      // 2) ya replace checkbox tick hai
+   
       if (!originalImages[i] || replaceImage[i]) {
         formData.append("files", img.file);
         formData.append("indexes", i + 1); // backend 1-based
       }
     }
-
     if (!formData.has("files")) return;
-
-    // await fetch(`${API_BASE}/api/inventory/${inventoryId}/images`, {
-    //   method: "POST",
-    //   body: formData,
-    //   credentials: "include",
-    // });
+  
     try {
       await api.post(`/api/inventory/${inventoryId}/images`, formData);
     } catch (e) {
       console.error("Image upload failed", e);
     }
   };
-
   // const urlToFile = async (url, filename) => {
   //   const res = await fetch(url);
   //   const blob = await res.blob();
   //   return new File([blob], filename, { type: blob.type });
   // };
-
   const submit = async () => {
     if (!validate()) return;
-
     const result = await Swal.fire({
       title: "Confirm Submission",
       text: "Are you sure you want to submit this inventory?",
@@ -744,11 +636,9 @@ export default function AddInventoryForm() {
       confirmButtonColor: "#d63384",
       cancelButtonColor: "#6c757d",
     });
-
     if (!result.isConfirmed) {
       return;
     }
-
     const payload = {
       warehouseId: num(model.warehouseId),
       productMasterId: num(model.productMasterId),
@@ -757,53 +647,45 @@ export default function AddInventoryForm() {
       subCategoryId: model.subCategoryId ? num(model.subCategoryId) : null,
       supplierId: (model.supplierId || "").trim(),
       supplierEntityType: (model.supplierEntityType || "3").trim(),
-
       uomId: model.uomId ? num(model.uomId) : null,
-
       batchNo: (model.batchNo || "").trim(),
       hsnCode: (model.hsnCode || "").trim(),
-
       gstSgstPercent: isNum(model.gstSgstPercent)
         ? Number(model.gstSgstPercent)
         : 0,
       gstCgstPercent: isNum(model.gstCgstPercent)
         ? Number(model.gstCgstPercent)
         : 0,
-
       gstIgstPercent: computedIgst !== "" ? Number(computedIgst) : 0, // ← Yahan change kiya
-
       mrp: isNum(model.mrp) ? Number(model.mrp) : 0,
       msp: isNum(model.msp) ? Number(model.msp) : 0,
       salePrice: isNum(model.salePrice) ? Number(model.salePrice) : 0,
       discountPercent: isNum(model.discountPercent)
         ? Number(model.discountPercent)
         : 0,
-
       quantityTotal: Number(model.quantityTotal),
       minQuantity: Number(model.minQuantity),
       maxQuantity: Number(model.maxQuantity),
-
       //salePrice: priceBreakup.salePrice,
       discountAmount: priceBreakup.discountAmount,
       gstCgstAmount: priceBreakup.cgstAmount,
       gstSgstAmount: priceBreakup.sgstAmount,
       gstIgstAmount: priceBreakup.igstAmount,
       gstTotalAmount: priceBreakup.totalGstAmount,
-
       // quantityReserved: isNum(model.quantityReserved)
       //   ? Number(model.quantityReserved)
       //   : 0,
-
-      imageUrl1: !replaceImage[0] ? product.image1 : null,
-      imageUrl2: !replaceImage[1] ? product.image2 : null,
-      imageUrl3: !replaceImage[2] ? product.image3 : null,
-      imageUrl4: !replaceImage[3] ? product.image4 : null,
-      imageUrl5: !replaceImage[4] ? product.image5 : null,
-
+      imageUrl1: !replaceImage[0] ? product?.image1 : null,
+      imageUrl2: !replaceImage[1] ? product?.image2 : null,
+      imageUrl3: !replaceImage[2] ? product?.image3 : null,
+      imageUrl4: !replaceImage[3] ? product?.image4 : null,
+      imageUrl5: !replaceImage[4] ? product?.image5 : null,
       packageLength: isNum(model.packageLength)
         ? Number(model.packageLength)
         : null,
-      packageWidth: isNum(model.packageWidth) ? Number(model.packageWidth) : null,
+      packageWidth: isNum(model.packageWidth)
+        ? Number(model.packageWidth)
+        : null,
       packageHeight: isNum(model.packageHeight)
         ? Number(model.packageHeight)
         : null,
@@ -813,17 +695,13 @@ export default function AddInventoryForm() {
       dimensionUnit: (model.dimensionUnit || "CM").trim().toUpperCase(),
       weightUnit: (model.weightUnit || "KG").trim().toUpperCase(),
     };
-
     try {
       setSubmitting(true);
-
       const res = await api.post("/api/inventory", payload);
       const inventoryId = res?.data?.id;
-
       if (inventoryId && hasAnyImage) {
         await uploadImages(inventoryId);
       }
-
       // ===== RECEIPT ADDITION =====
       const receiptPayload = {
         warehouseId: num(model.warehouseId),
@@ -847,39 +725,23 @@ export default function AddInventoryForm() {
           : null,
         receivedQuantity: Number(model.quantityTotal),
       };
-
       try {
         const receiptResp = await createReceipt(receiptPayload);
-
         // backend returns List<ReceiptResponseDto>
         const receiptNo =
           receiptResp?.[0]?.receiptNo || receiptResp?.data?.[0]?.receiptNo;
-
         if (!receiptNo) {
           throw new Error("Receipt number not returned");
         }
-
         navigate(`/admin/receipt/ShowReceiptPdf/${receiptNo}`, {
           state: { backTo: "/admin/addinventory" },
         });
       } catch (receiptError) {
         console.error("Receipt creation failed:", receiptError);
         Swal.fire("Error", "Receipt creation failed", "error");
-
         navigate("/admin/addinventory");
       }
-
-      // try {
-      //   const receiptResp = await createReceipt(receiptPayload);
-      //   const receiptNo = receiptResp?.receiptNo;
-      // } catch (receiptError) {
-      //   console.error("Receipt creation failed:", receiptError);
-      // }
-
-      // RECEIPT Addition ends
-      // navigate("/admin/addinventory", {
-      //   state: { fromForm: true, filters: prevFilters },
-      // });
+     
     } catch (e) {
       console.error("Inventory upsert failed", e);
       alert("Failed to save inventory. Please check inputs and try again.");
@@ -887,6 +749,35 @@ export default function AddInventoryForm() {
       setSubmitting(false);
     }
   };
+  // -----------------------------------------------------
+  // PRODUCT DETAILS LOADING
+  // -----------------------------------------------------
+  if (productLoading) {
+    return (
+      <Container className="p-5 text-center">
+        <Spinner animation="border" variant="primary" />
+        <div className="mt-3">Loading product details...</div>
+      </Container>
+    );
+  }
+  // -----------------------------------------------------
+  // PRODUCT DETAILS ERROR
+  // -----------------------------------------------------
+  if (productError || !product) {
+    return (
+      <Container className="p-5 text-center">
+        <div className="text-danger mb-3">
+          {productError || "Product details not available."}
+        </div>
+        <Button
+          variant="outline-secondary"
+          onClick={() => navigate("/admin/addinventory")}
+        >
+          Back to Add Inventory
+        </Button>
+      </Container>
+    );
+  }
   return (
     <Container
       fluid
@@ -900,7 +791,6 @@ export default function AddInventoryForm() {
           </h3>
         </Col>
       </Row>
-
       {/* Product + Supplier Mapping summary */}
       <Row className="mb-3">
         <Col md={12}>
@@ -916,7 +806,6 @@ export default function AddInventoryForm() {
                       {product.productNameHindi}
                     </div>
                   ) : null}
-
                   <div className="small text-muted mt-2">
                     <span className="me-3">
                       <strong> Category:</strong>{" "}
@@ -940,9 +829,9 @@ export default function AddInventoryForm() {
                   </div>
                 </Col>
                 <Col md={4} className="text-end">
-                  {product?.imageUrl1 ? (
+                  {images[0]?.preview ? (
                     <img
-                      src={product.imageUrl1}
+                      src={images[0].preview}
                       alt={product?.productName || "Product"}
                       style={{
                         width: 90,
@@ -950,7 +839,9 @@ export default function AddInventoryForm() {
                         objectFit: "cover",
                         borderRadius: 8,
                       }}
-                      onError={(e) => (e.currentTarget.style.display = "none")}
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                      }}
                     />
                   ) : null}
                 </Col>
@@ -965,7 +856,6 @@ export default function AddInventoryForm() {
           </Card>
         </Col>
       </Row>
-
       {/* Form + Images */}
       <Card className="shadow-sm">
         <Card.Body>
@@ -994,7 +884,6 @@ export default function AddInventoryForm() {
               </Form.Control.Feedback>
               {loadingWarehouses && <Spinner size="sm" className="mt-1" />}
             </Col>
-
             {/* Category */}
             <Col md={4}>
               <Form.Label>
@@ -1002,7 +891,23 @@ export default function AddInventoryForm() {
               </Form.Label>
               <Form.Select
                 value={model.categoryId}
-                onChange={(e) => setField("categoryId", e.target.value)}
+                onChange={(e) => {
+                  const categoryId = e.target.value;
+                  // User manually changed parent category: reset dependent values.
+                  setModel((m) => ({
+                    ...m,
+                    categoryId,
+                    subCategoryId: "",
+                    hsnCode: "",
+                    gstSgstPercent: "",
+                    gstCgstPercent: "",
+                    gstIgstPercent: "",
+                  }));
+                  setLabels((L) => ({
+                    ...L,
+                    subCategoryName: "",
+                  }));
+                }}
                 style={pink}
                 disabled={loadingCats}
                 isInvalid={!!errs.categoryId}
@@ -1018,54 +923,17 @@ export default function AddInventoryForm() {
                 {errs.categoryId}
               </Form.Control.Feedback>
             </Col>
-
             {/* Subcategory */}
             <Col md={4}>
               <Form.Label>
                 Sub Category <span className="text-danger">*</span>
               </Form.Label>
-              {/* <Form.Select
-                value={model.subCategoryId}
-                onChange={(e) => setField("subCategoryId", e.target.value)}
-                style={pink}
-                disabled={!subcats.length}
-                  isInvalid={!!errs.subCategoryId}
-              >
-                <option value="">-- Select Sub Category --</option>
-                {subcats.map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </Form.Select> */}
               <Form.Select
                 value={model.subCategoryId}
                 onChange={(e) => {
-                  const subCatId = e.target.value;
-                  setField("subCategoryId", subCatId);
-                  const selectedSubCat = subcats.find(
-                    (s) => String(s.id) === subCatId,
-                  );
-                  if (selectedSubCat) {
-                    const parentCat = categories.find((c) =>
-                      Array.isArray(c.childList)
-                        ? c.childList.some((s) => String(s.id) === subCatId)
-                        : false,
-                    );
-                    if (parentCat) {
-                      const fullSubCat = parentCat.childList.find(
-                        (s) => String(s.id) === subCatId,
-                      );
-
-                      setModel((m) => ({
-                        ...m,
-                        hsnCode: fullSubCat.hsnCode || "",
-                        gstIgstPercent: fullSubCat.igst || "",
-                        gstSgstPercent: fullSubCat.sgst || "",
-                        gstCgstPercent: fullSubCat.cgst || "",
-                      }));
-                    }
-                  }
+                  // The category effect loads HSN/GST for this child ID
+                  // under the currently selected parent category.
+                  setField("subCategoryId", e.target.value);
                 }}
                 style={pink}
                 disabled={!subcats.length}
@@ -1082,7 +950,6 @@ export default function AddInventoryForm() {
                 {errs.subCategoryId}
               </Form.Control.Feedback>
             </Col>
-
             {/* Product Master */}
             <Col md={6}>
               <Form.Label>Product Name</Form.Label>
@@ -1103,7 +970,6 @@ export default function AddInventoryForm() {
                 </div>
               )}
             </Col>
-
             {/* Supplier Mapping */}
             <Col md={6}>
               <Form.Label>Supplier Mapping (PMS)</Form.Label>
@@ -1124,7 +990,6 @@ export default function AddInventoryForm() {
                 </div>
               )}
             </Col>
-
             {/* SHG / Supplier */}
             <Col md={4}>
               <Form.Label>
@@ -1156,7 +1021,6 @@ export default function AddInventoryForm() {
                 <option value="3">SHG</option>
               </Form.Select>
             </Col>
-
             {/* UOM */}
             <Col md={4}>
               <Form.Label>
@@ -1175,7 +1039,6 @@ export default function AddInventoryForm() {
                 ))}
               </Form.Select>
             </Col>
-
             {/* Batch / HSN */}
             <Col md={4}>
               <Form.Label>
@@ -1206,7 +1069,6 @@ export default function AddInventoryForm() {
                 {errs.hsnCode}
               </Form.Control.Feedback>
             </Col>
-
             {/* Quantities */}
             <Col md={4}>
               <Form.Label>
@@ -1259,7 +1121,6 @@ export default function AddInventoryForm() {
                 {errs.maxQuantity}
               </Form.Control.Feedback>
             </Col>
-
             {/* ================= PACKAGING / SHIPPING DETAILS ================= */}
             <Col md={12}>
               <Card className="mb-3 border">
@@ -1274,8 +1135,6 @@ export default function AddInventoryForm() {
                 </Card.Header>
                 <Card.Body>
                   <Row className="g-3">
-             
-
                     <Col md={3}>
                       <Form.Label>
                         Dimension Unit <span className="text-danger">*</span>
@@ -1297,9 +1156,7 @@ export default function AddInventoryForm() {
                       <Form.Control.Feedback type="invalid">
                         {errs.dimensionUnit}
                       </Form.Control.Feedback>
-                     
                     </Col>
-
                     <Col md={3}>
                       <Form.Label>
                         Length <span className="text-danger">*</span>
@@ -1320,7 +1177,6 @@ export default function AddInventoryForm() {
                         {errs.packageLength}
                       </Form.Control.Feedback>
                     </Col>
-
                     <Col md={3}>
                       <Form.Label>
                         Width <span className="text-danger">*</span>
@@ -1330,7 +1186,9 @@ export default function AddInventoryForm() {
                         step="0.01"
                         min="0"
                         value={model.packageWidth}
-                        onChange={(e) => setField("packageWidth", e.target.value)}
+                        onChange={(e) =>
+                          setField("packageWidth", e.target.value)
+                        }
                         isInvalid={!!errs.packageWidth}
                         style={pink}
                         placeholder={`In ${model.dimensionUnit}`}
@@ -1339,7 +1197,6 @@ export default function AddInventoryForm() {
                         {errs.packageWidth}
                       </Form.Control.Feedback>
                     </Col>
-
                     <Col md={3}>
                       <Form.Label>
                         Height <span className="text-danger">*</span>
@@ -1360,9 +1217,6 @@ export default function AddInventoryForm() {
                         {errs.packageHeight}
                       </Form.Control.Feedback>
                     </Col>
-
-                 
-
                     <Col md={4}>
                       <Form.Label>
                         Weight Unit <span className="text-danger">*</span>
@@ -1383,7 +1237,6 @@ export default function AddInventoryForm() {
                         {errs.weightUnit}
                       </Form.Control.Feedback>
                     </Col>
-
                     <Col md={4}>
                       <Form.Label>
                         Weight <span className="text-danger">*</span>
@@ -1408,7 +1261,6 @@ export default function AddInventoryForm() {
                 </Card.Body>
               </Card>
             </Col>
-
             {/* ================= GST & PRICING DETAILS ================= */}
             <Col md={12}>
               <Card className="mb-3 border">
@@ -1421,14 +1273,12 @@ export default function AddInventoryForm() {
                 >
                   GST & Pricing Details
                 </Card.Header>
-
                 <Card.Body>
                   <Row className="g-3">
                     {/* GST SECTION */}
                     <Col md={12} className="fw-bold text-muted">
                       GST Details
                     </Col>
-
                     <Col md={4}>
                       <Form.Label>
                         GST SGST % <span className="text-danger">*</span>
@@ -1448,7 +1298,6 @@ export default function AddInventoryForm() {
                         {errs.gstSgstPercent}
                       </Form.Control.Feedback>
                     </Col>
-
                     <Col md={4}>
                       <Form.Label>GST CGST %</Form.Label>
                       <Form.Control
@@ -1459,7 +1308,6 @@ export default function AddInventoryForm() {
                         style={pink}
                       />
                     </Col>
-
                     <Col md={4}>
                       <Form.Label>GST IGST %</Form.Label>
                       <Form.Control
@@ -1470,14 +1318,11 @@ export default function AddInventoryForm() {
                         style={pink}
                       />
                     </Col>
-
                     <hr />
-
                     {/* PRICE SECTION */}
                     <Col md={12} className="fw-bold text-muted">
                       Price Details
                     </Col>
-
                     <Col md={4}>
                       <Form.Label>
                         MRP <span className="text-danger">*</span>
@@ -1495,25 +1340,6 @@ export default function AddInventoryForm() {
                         {errs.mrp}
                       </Form.Control.Feedback>
                     </Col>
-          {/*
-                   <Col md={4}>
-                      <Form.Label>
-                        MSP <span className="text-danger">*</span>
-                      </Form.Label>
-                      <Form.Control
-                        type="number"
-                        step="0.01"
-                        min="0"
-                        value={model.msp}
-                        onChange={(e) => setField("msp", e.target.value)}
-                        isInvalid={!!errs.msp}
-                        style={pink}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errs.msp}
-                      </Form.Control.Feedback>
-                    </Col>
-          */}
                     <Col md={4}>
                       <Form.Label>Discount %</Form.Label>
                       <Form.Control
@@ -1536,7 +1362,6 @@ export default function AddInventoryForm() {
                 </Card.Body>
               </Card>
             </Col>
-
             {/* GST & PRICE BREAKUP */}
             <Col md={12}>
               <Card className="p-3 bg-light border">
@@ -1547,35 +1372,28 @@ export default function AddInventoryForm() {
                       ₹ {priceBreakup.discountAmount}
                     </div>
                   </Col>
-
                   <Col md={2}>
-                   <div className="text-muted">Price After GST</div>
-
+                    <div className="text-muted">Price After GST</div>
                     <div className="fw-bold">₹ {priceBreakup.basePrice}</div>
                   </Col>
-
                   <Col md={2}>
                     <div className="text-muted">SGST Amount</div>
                     <div className="fw-bold">₹ {priceBreakup.sgstAmount}</div>
                   </Col>
-
                   <Col md={2}>
                     <div className="text-muted">CGST Amount</div>
                     <div className="fw-bold">₹ {priceBreakup.cgstAmount}</div>
                   </Col>
-
                   <Col md={2}>
                     <div className="text-muted">IGST Amount</div>
                     <div className="fw-bold">₹ {priceBreakup.igstAmount}</div>
                   </Col>
-
                   <Col md={2}>
                     <div className="text-muted">Total GST</div>
                     <div className="fw-bold">
                       ₹ {priceBreakup.totalGstAmount}
                     </div>
                   </Col>
-
                   <Col md={12} className="text-end">
                     <span
                       style={{
@@ -1590,24 +1408,7 @@ export default function AddInventoryForm() {
                 </Row>
               </Card>
             </Col>
-
-            {/* <Col md={4}>
-              <Form.Label>Quantity Reserved</Form.Label>
-              <Form.Control
-                type="number"
-                step="0.01"
-                min="0"
-                value={model.quantityReserved}
-                onChange={(e) => setField("quantityReserved", e.target.value)}
-                isInvalid={!!errs.quantityReserved}
-                style={pink}
-              />
-              <Form.Control.Feedback type="invalid">
-                {errs.quantityReserved}
-              </Form.Control.Feedback>
-            </Col> */}
           </Row>
-
           {/* IMAGE UPLOAD AREA */}
           <hr className="mt-4" />
           <div className="mt-3">
@@ -1629,7 +1430,6 @@ export default function AddInventoryForm() {
               {images.map((img, i) => {
                 const hasOriginal = !!originalImages[i];
                 const disabled = hasOriginal && !replaceImage[i];
-
                 return (
                   <Col md={2} key={i} className="text-center">
                     <div
@@ -1642,7 +1442,6 @@ export default function AddInventoryForm() {
                         disabled={disabled}
                         onChange={(e) => handleImageUpload(e, i)}
                       />
-
                       <label
                         htmlFor={`img-${i}`}
                         style={{
@@ -1682,7 +1481,6 @@ export default function AddInventoryForm() {
                         )}
                       </label>
                     </div>
-
                     {/* Replace checkbox */}
                     {hasOriginal && (
                       <Form.Check
@@ -1697,7 +1495,6 @@ export default function AddInventoryForm() {
               })}
             </Row>
           </div>
-
           <div className="d-flex gap-2 mt-4">
             <Button
               disabled={submitting}

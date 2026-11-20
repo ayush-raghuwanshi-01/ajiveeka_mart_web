@@ -213,6 +213,7 @@ function App() {
               <Route path="changepasswordadmin" element={<ChangePassword />} />
               <Route path="addinventory" element={<AddInventoryList />} />
               <Route path="addinventoryform" element={<AddInventoryForm />} />
+              <Route path="addinventoryform/:id" element={<AddInventoryForm />}/>
               <Route path="viewinventory" element={<ViewInventory />} />
               <Route path="faqsmanage" element={<FaqManagement />} />
               <Route path="edit-inventory" element={<EditInventory />} />
