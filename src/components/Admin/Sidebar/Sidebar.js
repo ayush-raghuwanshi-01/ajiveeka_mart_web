@@ -53,7 +53,10 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
       return userRole === "ROLE_SHG";
     }
 
-    if (demographyType === "District" || demographyType === "Block") {
+    // District/Block hide-list is for DEPARTMENT geo users only.
+    // Warehouse users often have District/Block demography via office — do not strip their API menus.
+    const isWarehouse = typeof userRole === "string" && userRole.includes("WAREHOUSE");
+    if (!isWarehouse && (demographyType === "District" || demographyType === "Block")) {
       if (MENUS.includes(menu.name)) {
         return false;
       }

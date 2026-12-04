@@ -1,10 +1,12 @@
 import React from "react";
 import { Container, Row, Col } from "react-bootstrap";
 import { Link } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 const IMAGE_URL = process.env.REACT_APP_IMAGE_BASE_URL;
 
 function Footer() {
+  const { t } = useTranslation();
   return (
     <>
       {/* ===== Support Section ===== */}
@@ -12,13 +14,13 @@ function Footer() {
         <Row>
           <Col md={7} className="offset-1">
             <h5 className="fw-bold" style={{ color: "#ffffff" }}>
-              Need Support?
+              {t("ui.needSupport")}
             </h5>
-            <p style={{ color: "#ffffff" }}>Reach out to us and we will get back to you!</p>
+            <p style={{ color: "#ffffff" }}>{t("ui.reachOut")}</p>
           </Col>
           <Col md={3} className="offset-1">
             <Link to="/contactus" className="btn">
-              Get in touch <i className="fas fa-arrow-up-right-from-square"></i>
+              {t("ui.getInTouch")} <i className="fas fa-arrow-up-right-from-square"></i>
             </Link>
           </Col>
         </Row>
@@ -51,10 +53,10 @@ function Footer() {
             {/* Center Section: Navigation Links */}
             <Col md={6} className="text-center my-4 my-md-0">
               <nav style={{ color: "#ffffff" }}>
-                <Link to="/">Home</Link> |{" "}
-                <Link to="/aboutus">About Us</Link> |{" "}
+                <Link to="/">{t("common.home")}</Link> |{" "}
+                <Link to="/aboutus">{t("common.about")}</Link> |{" "}
                 <a href="https://diary.mp.gov.in/" target="_blank" rel="noreferrer">
-                  Daily Calendar {new Date().getFullYear()}
+                  {t("ui.dailyCalendar", { year: new Date().getFullYear() })}
                 </a>{" "}
               </nav>
               <div className="social-icons mt-3">
@@ -76,7 +78,7 @@ function Footer() {
             {/* Right Section: Contact Info */}
             <Col md={3}>
               <h6 className="fw-bold" style={{ color: "#ffffff" }}>
-                Contact Us
+                {t("ui.contactUs")}
               </h6>
               <p
                 style={{
@@ -103,7 +105,7 @@ function Footer() {
               style={{ color: "#ffffff" }}
               className="fw-bold"
             >
-              Designed and developed by Center of Excellence (CoE), MPSEDC.
+              {t("ui.designedBy")}
             </a>
           </Col>
           <Col md={6}>
@@ -112,7 +114,7 @@ function Footer() {
               className="fw-bold"
               style={{ color: "#ffffff", textDecoration: "none" }}
             >
-              Terms and Conditions
+              {t("ui.terms")}
             </Link>{" "}
             |{" "}
             <Link
@@ -120,7 +122,7 @@ function Footer() {
               className="fw-bold"
               style={{ color: "#ffffff", textDecoration: "none" }}
             >
-              Privacy Policy
+              {t("ui.privacy")}
             </Link>{" "}
             |{" "}
             <Link
@@ -128,7 +130,7 @@ function Footer() {
               className="fw-bold"
               style={{ color: "#ffffff", textDecoration: "none" }}
             >
-              Payment Policy
+              {t("ui.paymentPolicy")}
             </Link>{" "}
             |{" "}
             <Link
@@ -136,7 +138,7 @@ function Footer() {
               className="fw-bold"
               style={{ color: "#ffffff", textDecoration: "none" }}
             >
-              Contact Us
+              {t("ui.contactUs")}
             </Link>
           </Col>
         </Row>

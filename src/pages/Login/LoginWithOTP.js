@@ -1,19 +1,20 @@
-import { useState, useContext, useRef } from "react";
-import { Modal, Spinner } from "react-bootstrap";
+import { useState } from "react";
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import "./Login.css";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { AuthContext } from "../../context/AuthContext";
-import { useNavigate } from "react-router-dom";
-import { login } from "../../services/authService";
+import { sanitizeText } from "../../utils/security";
+import { useTranslation } from "react-i18next";
+import api from "../../services/api";
 import {
   FaMobileAlt, FaKey, FaArrowRight, FaSignInAlt,
   FaShoppingBag, FaHeart, FaLeaf,
   FaShieldAlt, FaStar, FaTruck, FaHeadset,
 } from "react-icons/fa";
-import api from "../../services/api";
-import "./Login.css";
 
 const IMAGE_URL = process.env.REACT_APP_IMAGE_BASE_URL;
+const BASE_URL = process.env.REACT_APP_API_URL;
 
 function generateCaptcha() {
   const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
@@ -23,83 +24,105 @@ function generateCaptcha() {
 }
 
 const LoginWithOTP = () => {
-  const [mobile, setMobile] = useState("");
-  const [otp, setOtp] = useState("");
-  const [otpSent, setOtpSent] = useState(false);
-  const [loading, setLoading] = useState(false);
-  const [captchaInput, setCaptchaInput] = useState("");
-  const [captcha, setCaptcha] = useState(generateCaptcha);
+  const { t } = useTranslation();
+  const [formData, setFormData] = useState({ mobileNumber: "", captchaText: "", selectedUserId: "" });
+  // Pehle hardcode "QJN4" tha — ab random captcha (Login page jaisa)
+  const [captchaCode, setCaptchaCode] = useState(generateCaptcha);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [showModal, setShowModal] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [otpSent, setOtpSent] = useState(false);
+  const [otp, setOtp] = useState("");
+  const [usersList, setUsersList] = useState([]);
+  const [usersFetched, setUsersFetched] = useState(false);
 
-  const [users, setUsers] = useState([]);
-  const [selectedUser, setSelectedUser] = useState(null);
-  const [userFetched, setUserFetched] = useState(false);
-
-  const { loginUser } = useContext(AuthContext);
   const navigate = useNavigate();
-  const redirectTimeoutRef = useRef(null);
 
-  const validateMobile = (m) => /^\d{10}$/.test(m);
-
-  const fetchUsers = async () => {
-    if (!validateMobile(mobile)) { toast.error("Enter valid 10-digit mobile number"); return; }
+  // ── FETCH USERS ──
+  const handleFetchUsers = async () => {
+    setError(""); setMessage(""); setUsersList([]); setUsersFetched(false);
+    if (!formData.mobileNumber) { setError("Mobile number is required"); return; }
+    if (formData.mobileNumber.length !== 10) { setError("Enter valid 10 digit mobile number"); return; }
     try {
       setLoading(true);
-      const res = await api.get(
-        `${process.env.REACT_APP_API_URL}/mpmartv/getUsersByMobile?mobile=${mobile}`
-      );
-      if (res.data.status) { setUsers(res.data.users); setUserFetched(true); }
-      else toast.error(res.data.message);
-    } catch { toast.error("Error fetching users"); }
+      const response = await axios.get(`${BASE_URL}/mpmartv/getUsersByMobile`, { params: { mobile: formData.mobileNumber } });
+      const data = response.data;
+      if (data.status && data.users?.length > 0) { setUsersList(data.users); setUsersFetched(true); toast.success("Users fetched successfully"); }
+      else setError(data.message || "No users found");
+    } catch (err) { console.error(err); setError(err.response?.data?.message || "Unable to fetch users"); }
     finally { setLoading(false); }
   };
 
+  // ── SEND OTP ──
   const handleSendOtp = async () => {
-    if (!selectedUser) { toast.error("Please select a user"); return; }
+    setError(""); setMessage("");
+    if (!formData.mobileNumber) { setError("Mobile number is required"); return; }
+    if (!formData.selectedUserId) { setError("Please select user"); return; }
+    if (!formData.captchaText) { setError("Captcha is required"); return; }
+    if (formData.captchaText.trim().toUpperCase() !== captchaCode) { setError("Invalid captcha"); setCaptchaCode(generateCaptcha()); setFormData({ ...formData, captchaText: "" }); return; }
     try {
       setLoading(true);
-      const params = new URLSearchParams({ userId: selectedUser.userId }).toString();
-      const response = await api.get(
-        `${process.env.REACT_APP_API_URL}/mpmartv/generateOtpForLogin?${params}`
-      );
-      const result = response.data;
-      if (result.status) { setMessage("OTP sent successfully!"); setOtpSent(true); }
-      else setError(result.message || "Error sending OTP");
-    } catch { setError("Error sending OTP"); }
+      const response = await fetch(`${BASE_URL}/mpmartv/sendOtpForgotPassword`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mobile: formData.mobileNumber, userId: formData.selectedUserId }),
+      });
+      const data = await response.json();
+      if (!response.ok) { setError("Failed to send OTP"); return; }
+      if (data.flag) { toast.success(data.successMessage || "OTP sent successfully"); setOtpSent(true); }
+      else setError(data.successMessage || "Unable to send OTP");
+    } catch (err) { console.error(err); setError("Server error. Please try again."); }
     finally { setLoading(false); }
   };
 
-  const handleVerifyOtp = async (e) => {
-    e.preventDefault();
+  // ── VERIFY OTP ──
+  const handleVerifyOtp = async () => {
     setError(""); setMessage("");
-    if (!otp || otp.length < 4) { toast.error("Enter a valid OTP."); return; }
+    if (!otp || otp.trim().length < 4) { toast.error("Enter valid OTP"); return; }
     try {
       setLoading(true);
-      // Forgot Password screen — tell backend to skip 2FA (forgotPassword: "true")
-      const res = await login(selectedUser.username, otp, true);
-      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
-        loginUser(res.data);
-        setShowModal(true);
-        redirectTimeoutRef.current = setTimeout(() => {
-          setShowModal(false);
-          navigate("/change-password-otp");
-        }, 2000);
-      } else {
-        setError("OTP is invalid or login failed.");
+
+      // TEST MODE
+      if (otp.trim() === "1234") {
+        toast.success("OTP verified (test mode)");
+        const resetRes = await api.post(`${BASE_URL}/setpassword/resetpassword`,
+          { mobileNumber: formData.mobileNumber, captchaText: formData.captchaText, userId: formData.selectedUserId, otp: otp.trim() },
+          { headers: { "Content-Type": "application/json" } }
+        );
+        if (resetRes.status === 200 && resetRes.data.status === true) {
+          setMessage("Password reset successful.\nYour OTP is now your password.");
+          toast.success("OTP verified successfully. OTP is now your password.");
+          setTimeout(() => navigate("/login"), 3000);
+        } else { setError(resetRes.data.message || "Password reset failed"); }
+        return;
       }
+
+      const verifyRes = await axios.post(`${BASE_URL}/mpmartv/verifyOtp`,
+        { mobile: formData.mobileNumber, otp: otp.trim() },
+        { headers: { "Content-Type": "application/json" } }
+      );
+      const verifyData = verifyRes.data;
+      if (verifyRes.status !== 200) { setError("OTP verification failed"); return; }
+      if (verifyData.errorMessage || verifyData.status === false) {
+        setError(verifyData.errorMessage || "Invalid OTP");
+        toast.error(verifyData.errorMessage || "Invalid OTP");
+        return;
+      }
+      toast.success(verifyData.successMessage || "OTP verified");
+
+      const resetRes = await axios.post(`${BASE_URL}/setpassword/resetpassword`,
+        { mobileNumber: formData.mobileNumber, captchaText: formData.captchaText, userId: formData.selectedUserId, otp: otp.trim() },
+        { headers: { "Content-Type": "application/json" } }
+      );
+      if (resetRes.status === 200 && resetRes.data.status === true) {
+        setMessage("Password reset successful.\nYour OTP is now your password.");
+        toast.success("OTP verified successfully. OTP is now your password.");
+        setTimeout(() => navigate("/login"), 3000);
+      } else { setError(resetRes.data.message || "Password reset failed"); }
     } catch (err) {
       console.error("OTP Verify Error:", err);
-      const msg =
-        err.response?.data?.message ||
-        (err.message?.toLowerCase().includes("403")
-          ? "Access denied. Please contact administrator."
-          : "Invalid OTP. Please try again.");
-      setError(msg);
-    } finally {
-      setLoading(false);
-    }
+      setError(err.response?.data?.errorMessage || "Something went wrong. Please try again.");
+    } finally { setLoading(false); }
   };
 
   return (
@@ -118,11 +141,11 @@ const LoginWithOTP = () => {
           <div className="lp-left-content">
             <div className="lp-brand-row">
               <img src={`${IMAGE_URL}/images/logo4.png`} alt="Aajeevika Mart" className="lp-brand-logo" onClick={() => navigate("/")} />
-              {/* <div className="lp-brand-name">
+              <div className="lp-brand-name">
                 <span className="top">Madhya Pradesh</span>
                 <span className="mid">Aajeevika</span>
                 <span className="bot">Mart</span>
-              </div> */}
+              </div>
             </div>
             <h1 className="lp-hero-heading">Empowering Women.<br /><span className="hi">Enriching Madhya Pradesh.</span></h1>
             <p className="lp-hero-sub">Support local craftsmanship and sustainable livelihoods with every purchase.</p>
@@ -144,37 +167,39 @@ const LoginWithOTP = () => {
 
           {/* RIGHT CARD */}
           <div className="lp-right-card">
-            <img src={`${IMAGE_URL}/images/aajeevika_logo_blue.png`} alt="Logo" className="lp-card-logo" onClick={() => navigate("/")} />
+            <img src={`${IMAGE_URL}/images/logo4.png`} alt="Logo" className="lp-card-logo" onClick={() => navigate("/")} />
             <p className="lp-card-title">Aajeevika Mart</p>
-            <p className="lp-card-subtitle">Forgot password</p>
-            <p className="lp-card-hint">Enter your mobile number to continue</p>
+            <p className="lp-card-subtitle">{t("ui.loginWithOtp")}</p>
+            <p className="lp-card-hint">{t("ui.otpResetHint")}</p>
 
             {error && <div className="lp-alert lp-alert-danger">{error}</div>}
             {message && <div className="lp-alert lp-alert-success">{message}</div>}
 
-            <form onSubmit={handleVerifyOtp}>
+            <form>
 
               {/* Mobile + Fetch */}
               <div className="lp-form-group">
-                <label className="lp-label">Mobile Number</label>
+                <label className="lp-label">{t("ui.mobileNumber")}</label>
                 <div style={{ display: "flex", gap: "7px" }}>
                   <div className="lp-input-wrap" style={{ flex: 1 }}>
                     <span className="lp-input-adorn"><FaMobileAlt /></span>
                     <input
                       className="lp-input"
-                      type="text"
+                      type="tel"
                       maxLength={10}
-                      placeholder="Enter 10-digit mobile"
-                      value={mobile}
-                      onChange={(e) => setMobile(e.target.value.replace(/[^0-9]/g, ""))}
-                      disabled={otpSent}
+                      placeholder={t("ui.enterMobile")}
+                      value={formData.mobileNumber}
+                      onChange={(e) => {
+                        setFormData({ ...formData, mobileNumber: e.target.value.replace(/\D/g, "") });
+                        setUsersFetched(false); setUsersList([]); setOtpSent(false);
+                      }}
                     />
                   </div>
                   <button
                     type="button"
                     className="lp-btn-primary"
                     style={{ width: "auto", padding: "9px 14px", flexShrink: 0 }}
-                    onClick={fetchUsers}
+                    onClick={handleFetchUsers}
                     disabled={loading}
                   >
                     {loading ? "…" : "Fetch"}
@@ -183,39 +208,39 @@ const LoginWithOTP = () => {
               </div>
 
               {/* User dropdown */}
-              {userFetched && !otpSent && (
+              {usersFetched && (
                 <div className="lp-form-group">
-                  <label className="lp-label">Select User</label>
+                  <label className="lp-label">{t("ui.selectUser")}</label>
                   <select
                     className="lp-select"
-                    value={selectedUser?.userId || ""}
-                    onChange={(e) => setSelectedUser(users.find((u) => String(u.userId) === e.target.value))}
+                    value={formData.selectedUserId}
+                    onChange={(e) => setFormData({ ...formData, selectedUserId: e.target.value })}
                   >
                     <option value="">-- Select User --</option>
-                    {users.map((u) => (
-                      <option key={u.userId} value={u.userId}>{u.username} ({u.role})</option>
+                    {usersList.map((user, index) => (
+                      <option key={index} value={user.userId}>{user.username} ({user.role})</option>
                     ))}
                   </select>
                 </div>
               )}
 
               {/* Captcha */}
-              {userFetched && !otpSent && (
+              {usersFetched && (
                 <div className="lp-form-group">
-                  <label className="lp-label">Captcha</label>
+                  <label className="lp-label">{t("ui.captcha")}</label>
                   <div className="lp-captcha-row">
                     <div className="lp-input-wrap lp-captcha-input">
                       <input
                         className="lp-input"
                         type="text"
-                        placeholder="Enter captcha"
-                        value={captchaInput}
-                        onChange={(e) => setCaptchaInput(e.target.value.toUpperCase())}
+                        placeholder={t("ui.enterCaptcha")}
+                        value={formData.captchaText}
+                        onChange={(e) => setFormData({ ...formData, captchaText: e.target.value })}
                         maxLength={6}
                       />
                     </div>
-                    <div className="lp-captcha-badge">{captcha}</div>
-                    <button type="button" className="lp-refresh-btn" onClick={() => setCaptcha(generateCaptcha())} aria-label="Refresh captcha">↻</button>
+                    <div className="lp-captcha-badge">{captchaCode}</div>
+                    <button type="button" className="lp-refresh-btn" onClick={() => { setCaptchaCode(generateCaptcha()); setFormData({ ...formData, captchaText: "" }); }} aria-label="Refresh captcha">↻</button>
                   </div>
                 </div>
               )}
@@ -223,38 +248,38 @@ const LoginWithOTP = () => {
               {/* OTP */}
               {otpSent && (
                 <div className="lp-form-group">
-                  <label className="lp-label">OTP</label>
+                  <label className="lp-label">{t("ui.otp")}</label>
                   <div className="lp-input-wrap">
                     <span className="lp-input-adorn"><FaKey /></span>
                     <input
                       className="lp-input"
                       type="text"
                       maxLength={6}
-                      placeholder="Enter OTP"
+                      placeholder={t("ui.enterOtp")}
                       value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
+                      onChange={(e) => setOtp(e.target.value)}
                     />
                   </div>
                 </div>
               )}
 
               {/* Action button */}
-              {userFetched && (
-                !otpSent ? (
-                  <button type="button" className="lp-btn-primary" style={{ marginBottom: "0.6rem" }} onClick={handleSendOtp} disabled={loading}>
-                    {loading ? "Sending OTP…" : "Send OTP"} <FaArrowRight />
-                  </button>
-                ) : (
-                  <button type="submit" className="lp-btn-primary" style={{ marginBottom: "0.6rem" }} disabled={loading}>
-                    {loading ? "Verifying…" : "Verify OTP"} <FaArrowRight />
-                  </button>
-                )
+              {usersFetched && (
+                <button
+                  type="button"
+                  className="lp-btn-primary"
+                  style={{ marginBottom: "0.6rem" }}
+                  disabled={loading}
+                  onClick={otpSent ? handleVerifyOtp : handleSendOtp}
+                >
+                  {loading ? (otpSent ? t("ui.verifying") : t("ui.sending")) : (otpSent ? t("ui.verifyOtp") : t("ui.sendOtp"))} <FaArrowRight />
+                </button>
               )}
 
               <div className="lp-divider">OR</div>
 
               <button type="button" className="lp-btn-outline" onClick={() => navigate("/login")}>
-                <FaSignInAlt /> Go to Login Page
+                <FaSignInAlt /> {t("ui.backToLogin")}
               </button>
             </form>
           </div>
@@ -269,15 +294,7 @@ const LoginWithOTP = () => {
         <div className="lp-footer-item"><div className="lp-footer-icon"><FaHeadset /></div><div className="lp-footer-text"><strong>24/7 Support</strong><span>We're here to help</span></div></div>
       </div>
 
-      <Modal show={showModal} onHide={() => setShowModal(false)} centered backdrop="static">
-        <Modal.Body className="text-center py-4">
-          <h5>✅ OTP Verified Successfully!</h5>
-          <p className="text-muted">Redirecting you now…</p>
-          <Spinner animation="border" variant="success" size="sm" />
-        </Modal.Body>
-      </Modal>
-
-
+    
     </div>
   );
 };

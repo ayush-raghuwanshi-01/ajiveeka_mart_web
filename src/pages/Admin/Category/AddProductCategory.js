@@ -356,19 +356,34 @@ formData.append("igst", finalIgst);
         formData.append("existingImage", existingImageName);
 
       if (isEdit) {
-        await dispatch(updateCategory(formData)).unwrap();
-        setSuccessMessage("Category updated successfully!");
-        toast.success("Category updated successfully!");
+        const data = await dispatch(updateCategory(formData)).unwrap();
+        if (data?.errorMessage) {
+          setErrorMessage(data.errorMessage);
+          toast.error(data.errorMessage);
+          return;
+        }
+        setSuccessMessage(data?.successMessage || "Category updated successfully!");
+        toast.success(data?.successMessage || "Category updated successfully!");
       } else {
-        await dispatch(saveCategory(formData)).unwrap();
-        setSuccessMessage("Category added successfully!");
-        toast.success("Category added successfully!");
+        const data = await dispatch(saveCategory(formData)).unwrap();
+        if (data?.errorMessage) {
+          setErrorMessage(data.errorMessage);
+          toast.error(data.errorMessage);
+          return;
+        }
+        setSuccessMessage(data?.successMessage || "Category added successfully!");
+        toast.success(data?.successMessage || "Category added successfully!");
       }
 
       setTimeout(() => navigate("/admin/manageCategory"), 1500);
     } catch (err) {
       console.error(err);
-      setErrorMessage("Something went wrong!");
+      const msg =
+        err?.errorMessage ||
+        (typeof err === "string" ? err : null) ||
+        "Something went wrong!";
+      setErrorMessage(msg);
+      toast.error(msg);
     } finally {
       setLoadingSubmit(false);
     }

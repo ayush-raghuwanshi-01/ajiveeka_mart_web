@@ -140,6 +140,8 @@ const SHGMyProductMappingList = () => {
     rawStatus: bean.statusCode,
 status: mapStatus(bean.statusCode),
     shgCodeRaw: bean.shgCode,
+    rejectBy: bean.rejectedBy ?? "",
+    rejectRemark: bean.rejectRemark ?? "",
   });
 
   // ===== DATA FETCH =====
@@ -286,6 +288,16 @@ status: mapStatus(bean.statusCode),
         ),
       },
       {
+        header: "Rejected By",
+        accessor: "rejectBy",
+        render: (row) => row.rejectBy || "-",
+      },
+      {
+        header: "Reject Remark",
+        accessor: "rejectRemark",
+        render: (row) => row.rejectRemark || "-",
+      },
+      {
         header: "More Details",
         accessor: "moreDetails",
         render: (row) => (
@@ -332,6 +344,8 @@ status: mapStatus(bean.statusCode),
       { label: "Added By", key: "addedBy" },
       { label: "Date of Creation", key: "dateOfCreation" },
       { label: "Status", key: "status" },
+      { label: "Rejected By", key: "rejectBy" },
+      { label: "Reject Remark", key: "rejectRemark" },
     ],
     []
   );
@@ -353,59 +367,61 @@ status: mapStatus(bean.statusCode),
 ];
 
 
-  const ImageSlider = ({ images, id }) => {
-  if (!images.length) return <p>No images available</p>;
+  // React-controlled slider — Bootstrap JS is not loaded (CSS only), so data-bs-slide never worked.
+  const ImageSlider = ({ images }) => {
+    const [activeIndex, setActiveIndex] = useState(0);
 
-  return (
-    <div id={id} className="carousel slide" data-bs-ride="carousel">
-      <div className="carousel-inner">
-        {images.map((img, index) => (
-          <div
-            key={index}
-            className={`carousel-item ${index === 0 ? "active" : ""}`}
-          >
-            <img
-              src={img}
-              className="d-block w-100 rounded"
-             style={{ 
-  height: "320px", 
-  width: "480px",     // ya jo width chahiye wo
-  objectFit: "contain"
-}}
-              alt={`product-${index}`}
-              ///style={{ width: "300px", height: "200px", objectFit: "cover" }}
-              onError={(e) => {
-                e.target.onerror = null;
-                e.target.src = IMAGE_FALLBACK;
-              }}
-            />
-          </div>
-        ))}
+    useEffect(() => {
+      setActiveIndex(0);
+    }, [images]);
+
+    if (!images.length) return <p>No images available</p>;
+
+    const goPrev = () =>
+      setActiveIndex((i) => (i === 0 ? images.length - 1 : i - 1));
+    const goNext = () =>
+      setActiveIndex((i) => (i === images.length - 1 ? 0 : i + 1));
+
+    return (
+      <div className="position-relative">
+        <img
+          src={images[activeIndex]}
+          className="d-block w-100 rounded"
+          style={{ height: "320px", width: "480px", objectFit: "contain", margin: "0 auto" }}
+          alt={`product-${activeIndex}`}
+          onError={(e) => {
+            e.target.onerror = null;
+            e.target.src = IMAGE_FALLBACK;
+          }}
+        />
+        {images.length > 1 && (
+          <>
+            <button
+              className="carousel-control-prev"
+              type="button"
+              onClick={goPrev}
+              aria-label="Previous image"
+              style={{ width: "12%" }}
+            >
+              <span className="carousel-control-prev-icon bg-dark rounded-circle" />
+            </button>
+            <button
+              className="carousel-control-next"
+              type="button"
+              onClick={goNext}
+              aria-label="Next image"
+              style={{ width: "12%" }}
+            >
+              <span className="carousel-control-next-icon bg-dark rounded-circle" />
+            </button>
+            <div className="text-center mt-2 small text-muted">
+              {activeIndex + 1} / {images.length}
+            </div>
+          </>
+        )}
       </div>
-
-      {images.length > 1 && (
-        <>
-          <button
-            className="carousel-control-prev"
-            type="button"
-            data-bs-target={`#${id}`}
-            data-bs-slide="prev"
-          >
-            <span className="carousel-control-prev-icon bg-dark rounded-circle" />
-          </button>
-          <button
-            className="carousel-control-next"
-            type="button"
-            data-bs-target={`#${id}`}
-            data-bs-slide="next"
-          >
-            <span className="carousel-control-next-icon bg-dark rounded-circle" />
-          </button>
-        </>
-      )}
-    </div>
-  );
-};
+    );
+  };
 const InfoItem = ({ label, value }) => (
   <div className="col-md-6">
     <div className="info-item">
@@ -426,7 +442,6 @@ const getProductImages = (product) => {
     product.imgStr3,
     product.imgStr4,
     product.imgStr5,
-    product.imgStr6,
   ];
 
   const mapped = imgs
@@ -608,10 +623,7 @@ const getProductImages = (product) => {
             {/* ===== IMAGE SLIDER ===== */}
             <div className="mt-4">
               <h6 className="section-title">Product Images</h6>
-              <ImageSlider
-                images={getProductImages(productHtml)}
-                id="productImageSlider"
-              />
+              <ImageSlider images={getProductImages(productHtml)} />
             </div>
           </>
         ) : (

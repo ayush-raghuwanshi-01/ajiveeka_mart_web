@@ -28,7 +28,7 @@ function TrendingProducts() {
 
     try {
       const response = await axios.get(API_URL + `/api/inventory`, {
-        params: { page: 0, size: 8 },
+        params: { page: 0, size: 8, forStorefront: true },
       });
 
       console.log("response: ", response.data.content)

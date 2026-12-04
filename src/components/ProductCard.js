@@ -17,6 +17,8 @@ import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useDispatch } from "react-redux";
 import { addToCart, fetchCartFromBackend } from "../store/cartSlice";
+import WishlistHeartButton from "./WishlistHeartButton";
+import { useTranslation } from "react-i18next";
 import Swal from "sweetalert2";
 import api from "../services/api";
 const API_BASE_URL = process.env.REACT_APP_API_URL;
@@ -48,6 +50,7 @@ function ProductCard({
   className = "",
 }) {
   const navigate = useNavigate();
+  const { t } = useTranslation();
   const { user } = useAuth();
   const [showDrawer, setShowDrawer] = useState(false);
   const dispatch = useDispatch();
@@ -309,12 +312,13 @@ console.log("data::",data)
               e.target.src = DEFAULT_IMG;
             }}
           />
+          <WishlistHeartButton inventoryId={id} />
           {quantityAvailable <= 0 && (
             <div
               style={{
                 position: "absolute",
                 top: 10,
-                right: 10,
+                right: 50,
                 background: "#dc3545",
                 color: "#fff",
                 padding: "4px 8px",
@@ -324,7 +328,7 @@ console.log("data::",data)
                 fontWeight: "600"
               }}
             >
-              Out of Stock
+              {t("ui.outOfStock")}
             </div>
           )}
 
@@ -418,7 +422,7 @@ console.log("data::",data)
 
   {reviews > 0 && (
     <small className="ms-2 text-muted">
-      ({reviews} reviews)
+      ({t("ui.reviews", { count: reviews })})
     </small>
   )}
 </div>
@@ -427,10 +431,10 @@ console.log("data::",data)
            {quantityAvailable !== undefined && (
            <div className="mb-2">
            {quantityAvailable === 0 ? (
-           <span className="text-danger fw-bold">Out of stock</span>
+           <span className="text-danger fw-bold">{t("ui.outOfStock")}</span>
             ) : quantityAvailable < 10 ? (
             <span className="text-warning fw-bold">
-             Only {quantityAvailable} left
+             {t("ui.onlyLeft", { count: quantityAvailable })}
              </span>
               ) : null}
              </div>
@@ -472,7 +476,7 @@ console.log("data::",data)
             fontWeight: "600",
           }}
         >
-          {discountPercent}% OFF
+          {discountPercent}% {t("ui.off")}
         </span>
       )}
     </>

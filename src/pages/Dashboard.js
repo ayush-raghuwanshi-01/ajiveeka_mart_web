@@ -17,7 +17,17 @@ const API_ENDPOINTS = {
 
 const COLORS = ["#0088FE", "#00C49F", "#FFBB28", "#FF8042", "#a83279", "#375e97", "#fb6542"];
 
+// API still returns order-style keys; counts are item-wise — map only for display.
+const CONVERSION_LABELS = {
+  "Add to Cart": "Cart Items",
+  "Order Placed": "Items Ordered",
+  "Deliver Order": "Items Delivered",
+  "Return Order": "Items Returned",
+  "Cancel Order": "Items Cancelled",
+  "Pending Order": "Items Pending",
+};
 
+const toConversionLabel = (key) => CONVERSION_LABELS[key] || key;
 
 // Table data examples
 const totalOrdersData = [
@@ -124,7 +134,7 @@ setTotalShg(data.totalShg || 0);
       /* ===== Area Chart ===== */
       setAreaData(
         Object.entries(data.conversionStats || {}).map(
-          ([name, value]) => ({ name, value })
+          ([name, value]) => ({ name: toConversionLabel(name), value })
         )
       );
 
@@ -148,7 +158,7 @@ setTotalShg(data.totalShg || 0);
  <Container fluid className="dashboard-container">
     <div className="dashboard-header mb-4">
   <h2>Dashboard</h2>
-  <p className="text-muted">Overview of sales & orders</p>
+  <p className="text-muted">Overview of sales & order items</p>
 </div>
 <Row className="mb-4">
   
@@ -170,11 +180,11 @@ setTotalShg(data.totalShg || 0);
     <StatCard
       icon="🧾"
       iconBg="bg-green"
-      status="Orders"
+      status="Items"
       statusVariant="success"
-      title="Total Orders"
+      title="Items Ordered"
     value={totalOrders.toLocaleString("en-IN")}
-      // subtitle="Completed orders"
+      // subtitle="Confirmed order items"
       // trend="8% from last month"
      // trendType="up"
     />
@@ -187,9 +197,9 @@ setTotalShg(data.totalShg || 0);
       iconBg="bg-orange"
       status="Cancelled"
       statusVariant="warning"
-      title="Cancelled Orders"
+      title="Items Cancelled"
    value={cancelCount.toLocaleString("en-IN")}
-      // subtitle="Orders cancelled by users"
+      // subtitle="Order items cancelled by users"
       // trend="15% from last month"
       // trendType="down"
     />
@@ -202,9 +212,9 @@ setTotalShg(data.totalShg || 0);
       iconBg="bg-red"
       status="Returned"
       statusVariant="danger"
-      title="Returned Orders"
+      title="Items Returned"
       value={returnCount.toLocaleString("en-IN")}
-      // subtitle="Orders returned"
+      // subtitle="Order items returned"
       // trend="5% from last month"
       // trendType="down"
     />
@@ -312,7 +322,7 @@ setTotalShg(data.totalShg || 0);
 
       {/* Center Text */}
       <div className="donut-center">
-        <p>Total Orders</p>
+        <p>Total Items</p>
         <h3>
           {pieData.reduce((sum, item) => sum + item.value, 0).toLocaleString("en-IN")}
         </h3>
@@ -345,7 +355,7 @@ setTotalShg(data.totalShg || 0);
 
     <Col md={12}>
       <Card className="p-3 mb-4">
-        <h6 className="mb-3">Conversion rate by order status</h6>
+        <h6 className="mb-3">Conversion rate by item status</h6>
         <ConversionChart data={areaData} />
       </Card>
     </Col>
@@ -357,7 +367,7 @@ setTotalShg(data.totalShg || 0);
   <Row>
     <Col md={12}>
       <Card className="p-3 mb-4">
-        <h6 className="mb-3">Conversion rate by order status</h6>
+        <h6 className="mb-3">Conversion rate by item status</h6>
         <ConversionChart data={areaData} />
       </Card>
     </Col>
@@ -368,7 +378,7 @@ setTotalShg(data.totalShg || 0);
   <Row>
     <Col md={12}>
       <Card className="p-3 mb-4">
-        <h6 className="mb-3">Conversion rate by order status</h6>
+        <h6 className="mb-3">Conversion rate by item status</h6>
         <ConversionChart data={areaData} />
       </Card>
     </Col>

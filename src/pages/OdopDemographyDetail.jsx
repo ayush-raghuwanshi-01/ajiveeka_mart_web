@@ -1,11 +1,14 @@
 import React, { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 import "bootstrap/dist/css/bootstrap.min.css";
 import "bootstrap/dist/js/bootstrap.bundle.min.js";
 
 const OdopDemographyDetail = () => {
   const { districtName } = useParams();
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const hindi = i18n.language?.startsWith("hi");
 
   const [row, setRow] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -19,7 +22,7 @@ const OdopDemographyDetail = () => {
 
   useEffect(() => {
     if (!districtName) {
-      setError("No district name provided");
+      setError("noName");
       setLoading(false);
       return;
     }
@@ -35,7 +38,7 @@ const OdopDemographyDetail = () => {
         const data = await res.json();
         setRow(data.data);
       } catch (e) {
-        setError("Failed to load detail data");
+        setError("loadFailed");
         console.error(e);
       } finally {
         setLoading(false);
@@ -73,7 +76,7 @@ const OdopDemographyDetail = () => {
     const next = () => setCurrent((c) => (c === length - 1 ? 0 : c + 1));
     const prev = () => setCurrent((c) => (c === 0 ? length - 1 : c - 1));
 
-    if (!length) return <p className="text-muted small">No images available.</p>;
+    if (!length) return <p className="text-muted small">{t("ui.odop.noImages")}</p>;
 
     return (
       <div className="odop-slider">
@@ -134,7 +137,7 @@ const OdopDemographyDetail = () => {
     return (
       <div className="odop-detail-loading">
         <div className="odop-detail-spinner" />
-        <p>Loading district details...</p>
+        <p>{t("ui.odop.loadingDetails")}</p>
       </div>
     );
   }
@@ -144,9 +147,9 @@ const OdopDemographyDetail = () => {
     return (
       <div className="odop-detail-error">
         <span className="odop-detail-error-icon">⚠️</span>
-        <h4>{error || "No detail data available"}</h4>
+        <h4>{error === "noName" ? t("ui.odop.noName") : error === "loadFailed" ? t("ui.odop.loadFailed") : t("ui.odop.noDetail")}</h4>
         <button className="odop-back-btn" onClick={() => navigate(-1)}>
-          ← Go Back
+          ← {t("ui.odop.goBack")}
         </button>
       </div>
     );
@@ -159,12 +162,12 @@ const OdopDemographyDetail = () => {
       <div className="odop-detail-topbar">
         <div className="odop-detail-topbar-inner">
           <button className="odop-back-btn" onClick={() => navigate(-1)}>
-            ← Back to ODOP
+            ← {t("ui.odop.backToOdop")}
           </button>
           <div className="odop-breadcrumb">
             <span>ODOP</span>
             <span className="odop-breadcrumb-sep">›</span>
-            <span className="odop-breadcrumb-current">{row.demographyNameEng}</span>
+            <span className="odop-breadcrumb-current">{(hindi && row.demographyNameHi) || row.demographyNameEng}</span>
           </div>
         </div>
       </div>
@@ -173,11 +176,11 @@ const OdopDemographyDetail = () => {
       <div className="odop-detail-hero">
         <div className="odop-detail-hero-content">
           <div className="odop-detail-hero-chip">
-            <span>📍</span> Madhya Pradesh · ODOP
+            <span>📍</span> {t("ui.odop.mpOdop")}
           </div>
-          <h1 className="odop-detail-hero-title">{row.demographyNameEng}</h1>
+          <h1 className="odop-detail-hero-title">{(hindi && row.demographyNameHi) || row.demographyNameEng}</h1>
           <p className="odop-detail-hero-sub">
-            Explore the unique One District One Product offerings from this district
+            {t("ui.odop.exploreDistrict")}
           </p>
 
           {/* Product name pills */}
@@ -201,7 +204,7 @@ const OdopDemographyDetail = () => {
 
         <div className="odop-detail-section-header">
           <div className="odop-detail-section-line" />
-          <h2 className="odop-detail-section-title">District Products</h2>
+          <h2 className="odop-detail-section-title">{t("ui.odop.districtProducts")}</h2>
           <div className="odop-detail-section-line" />
         </div>
 
@@ -212,7 +215,7 @@ const OdopDemographyDetail = () => {
             <div className="odop-product-card-header odop-product-card-header--1">
               <div className="odop-product-card-label">
                 <span className="odop-product-card-num">01</span>
-                <span className="odop-product-card-tag">DPIIT Product</span>
+                <span className="odop-product-card-tag">{t("ui.odop.dpiitProduct")}</span>
               </div>
               <span className="odop-product-card-icon">🌿</span>
             </div>
@@ -222,14 +225,14 @@ const OdopDemographyDetail = () => {
                 {row.odopClusterDpiit || "—"}
               </h3>
               <div className="odop-product-card-meta">
-                <span className="odop-product-meta-label">District</span>
-                <span className="odop-product-meta-value">{row.demographyNameEng}</span>
+                <span className="odop-product-meta-label">{t("ui.odop.district")}</span>
+                <span className="odop-product-meta-value">{(hindi && row.demographyNameHi) || row.demographyNameEng}</span>
               </div>
               {row.descriptionDpiit && row.descriptionDpiit !== "No description available." ? (
                 <p className="odop-product-card-desc">{row.descriptionDpiit}</p>
               ) : (
                 <p className="odop-product-card-desc odop-product-card-desc--empty">
-                  <span>ℹ️</span> Description not available for this product.
+                  <span>ℹ️</span> {t("ui.odop.noDescription")}
                 </p>
               )}
             </div>
@@ -244,7 +247,7 @@ const OdopDemographyDetail = () => {
             <div className="odop-product-card-header odop-product-card-header--2">
               <div className="odop-product-card-label">
                 <span className="odop-product-card-num">02</span>
-                <span className="odop-product-card-tag">MOFPI Product</span>
+                <span className="odop-product-card-tag">{t("ui.odop.mofpiProduct")}</span>
               </div>
               <span className="odop-product-card-icon">🏺</span>
             </div>
@@ -254,14 +257,14 @@ const OdopDemographyDetail = () => {
                 {row.odopClusterMofpi || "—"}
               </h3>
               <div className="odop-product-card-meta">
-                <span className="odop-product-meta-label">District</span>
-                <span className="odop-product-meta-value">{row.demographyNameEng}</span>
+                <span className="odop-product-meta-label">{t("ui.odop.district")}</span>
+                <span className="odop-product-meta-value">{(hindi && row.demographyNameHi) || row.demographyNameEng}</span>
               </div>
               {row.descriptionMofpi && row.descriptionMofpi !== "No description available." ? (
                 <p className="odop-product-card-desc">{row.descriptionMofpi}</p>
               ) : (
                 <p className="odop-product-card-desc odop-product-card-desc--empty">
-                  <span>ℹ️</span> Description not available for this product.
+                  <span>ℹ️</span> {t("ui.odop.noDescription")}
                 </p>
               )}
             </div>

@@ -1,8 +1,9 @@
 // App.js
-import React, { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import React, { lazy, Suspense, useEffect } from "react";
+import { Routes, Route, useLocation } from "react-router-dom";
 import Layout from "./layout/Layout";
 import { AuthProvider } from "./context/AuthContext";
+import { WishlistProvider } from "./context/WishlistContext";
 import ProtectedRoute from "./components/ProtectedRoute";
 import "./App.css";
 import { ToastContainer } from "react-toastify";
@@ -28,6 +29,7 @@ const AdminLayout = lazy(() => import("./layout/AdminLayout"));
 const Dashboard = lazy(() => import("./pages/Dashboard"));
 const Shginformation = lazy(() => import("./pages/Admin/SHG/Shginformation"));
 const OrderHistory = lazy(() => import("./pages/OrderHistory"));
+const WishlistPage = lazy(() => import("./pages/Wishlist/WishlistPage"));
 const BuyersList = lazy(() => import("./pages/Admin/Buyers/BuyersList"));
 const PurchaseRequest = lazy(() => import("./pages/Admin/PurchaseRequest/PurchaseRequest"));
 const SHGProductMappingApproval = lazy(() => import("./pages/Admin/SHG/SHGProductMappingApproval"));
@@ -122,10 +124,22 @@ const PageLoader = () => (
   </div>
 );
 
+function ScrollToTop() {
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [pathname]);
+
+  return null;
+}
+
 function App() {
   return (
     <>
       <AuthProvider>
+        <WishlistProvider>
+        <ScrollToTop />
         <Suspense fallback={<PageLoader />}>
           <Routes>
             {/* Home Page */}
@@ -145,6 +159,7 @@ function App() {
 
             {/* Cart */}
             <Route path="/cart" element={<Layout><Cart /></Layout>} />
+            <Route path="/wishlist" element={<ProtectedRoute><Layout><WishlistPage /></Layout></ProtectedRoute>} />
             <Route path="/paymentpolicy" element={<Layout><PaymentPolicy /></Layout>} />
 
             {/* Checkout */}
@@ -161,8 +176,8 @@ function App() {
 
             {/* Login */}
             <Route path="/login" element={<Login />} />
-            <Route path="/forgotpassword" element={<LoginWithOTP />} />
-            <Route path="/loginwithotp" element={<ForgotPasswordPage />} />
+            <Route path="/forgotpassword" element={<ForgotPasswordPage />} />
+            <Route path="/loginwithotp" element={<LoginWithOTP />} />
 
             <Route path="/change-password-otp" element={<ProtectedRoute><ChangePassword /></ProtectedRoute>} />
             <Route path="/changepassword" element={<ProtectedRoute><Layout><ChangePassword /></Layout></ProtectedRoute>} />
@@ -251,6 +266,7 @@ function App() {
             </Route>
           </Routes>
         </Suspense>
+        </WishlistProvider>
       </AuthProvider>
 
       <ToastContainer

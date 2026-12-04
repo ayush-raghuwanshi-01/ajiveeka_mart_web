@@ -258,7 +258,7 @@ function HeroSection() {
                     type="text"
                     className="search-input"
                     placeholder={
-                      selectedCategories.length || selectedProduct.length ? "" : "Search for products, categories"
+                      selectedCategories.length || selectedProduct.length ? "" : t("ui.searchPlaceholder")
                     }
                     value={searchText}
                     onChange={(e) => {
@@ -270,7 +270,7 @@ function HeroSection() {
                 </div>
 
                 <button className="btn hero-btn" onClick={handleSearch}>
-                  <FiSearch className="me-2" style={{ fontSize: '1.2rem' }} /> Search
+                  <FiSearch className="me-2" style={{ fontSize: '1.2rem' }} /> {t("ui.search")}
                 </button>
 
                 {showDropdown && searchText && (filteredCategories.length > 0 || filteredProducts.length > 0) && (
@@ -308,22 +308,22 @@ function HeroSection() {
               <div className="feature-item d-flex align-items-center gap-2">
                 <MdOutlineVerifiedUser className="feature-icon" />
                 <div className="feature-text">
-                  <h6 className="mb-0 fw-bold">Authentic Products</h6>
-                  <p className="mb-0 text-muted small">Made by local artisans</p>
+                  <h6 className="mb-0 fw-bold">{t("ui.authenticProducts")}</h6>
+                  <p className="mb-0 text-muted small">{t("ui.madeByArtisans")}</p>
                 </div>
               </div>
               <div className="feature-item d-flex align-items-center gap-2">
                 <MdPeopleOutline className="feature-icon" />
                 <div className="feature-text">
-                  <h6 className="mb-0 fw-bold">Empowering Women</h6>
-                  <p className="mb-0 text-muted small">Supporting livelihoods</p>
+                  <h6 className="mb-0 fw-bold">{t("ui.empoweringWomen")}</h6>
+                  <p className="mb-0 text-muted small">{t("ui.supportingLivelihoods")}</p>
                 </div>
               </div>
               <div className="feature-item d-flex align-items-center gap-2">
                 <MdOutlineShoppingBag className="feature-icon" />
                 <div className="feature-text">
-                  <h6 className="mb-0 fw-bold">Secure Shopping</h6>
-                  <p className="mb-0 text-muted small">Safe & trusted platform</p>
+                  <h6 className="mb-0 fw-bold">{t("ui.secureShopping")}</h6>
+                  <p className="mb-0 text-muted small">{t("ui.safeTrusted")}</p>
                 </div>
               </div>
             </div>

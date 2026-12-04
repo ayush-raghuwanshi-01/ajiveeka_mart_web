@@ -646,7 +646,6 @@ const demographyDistrictId = safeDemography?.demographyId;
       product.imgStr3,
       product.imgStr4,
       product.imgStr5,
-      product.imgStr6,
     ];
 
     const mapped = imgs
@@ -658,54 +657,56 @@ const demographyDistrictId = safeDemography?.demographyId;
     return mapped.length ? mapped : [IMAGE_FALLBACK];
   };
 
-  const ImageSlider = ({ images, id }) => {
+  // React-controlled slider — Bootstrap JS is not loaded (CSS only), so data-bs-slide never worked.
+  const ImageSlider = ({ images }) => {
+    const [activeIndex, setActiveIndex] = useState(0);
+
+    useEffect(() => {
+      setActiveIndex(0);
+    }, [images]);
+
     if (!images.length) return <p>No images available</p>;
 
-    return (
-      <div id={id} className="carousel slide" data-bs-ride="carousel">
-        <div className="carousel-inner">
-          {images.map((img, index) => (
-            <div
-              key={index}
-              className={`carousel-item ${index === 0 ? "active" : ""}`}
-            >
-              <img
-                src={img}
-                className="d-block w-100 rounded"
-                style={{
-                  height: "320px",
-                  width: "480px",     // ya jo width chahiye wo
-                  objectFit: "contain"
-                }}
-                alt={`product-${index}`}
-                ///style={{ width: "300px", height: "200px", objectFit: "cover" }}
-                onError={(e) => {
-                  e.target.onerror = null;
-                  e.target.src = IMAGE_FALLBACK;
-                }}
-              />
-            </div>
-          ))}
-        </div>
+    const goPrev = () =>
+      setActiveIndex((i) => (i === 0 ? images.length - 1 : i - 1));
+    const goNext = () =>
+      setActiveIndex((i) => (i === images.length - 1 ? 0 : i + 1));
 
+    return (
+      <div className="position-relative">
+        <img
+          src={images[activeIndex]}
+          className="d-block w-100 rounded"
+          style={{ height: "320px", width: "480px", objectFit: "contain", margin: "0 auto" }}
+          alt={`product-${activeIndex}`}
+          onError={(e) => {
+            e.target.onerror = null;
+            e.target.src = IMAGE_FALLBACK;
+          }}
+        />
         {images.length > 1 && (
           <>
             <button
               className="carousel-control-prev"
               type="button"
-              data-bs-target={`#${id}`}
-              data-bs-slide="prev"
+              onClick={goPrev}
+              aria-label="Previous image"
+              style={{ width: "12%" }}
             >
               <span className="carousel-control-prev-icon bg-dark rounded-circle" />
             </button>
             <button
               className="carousel-control-next"
               type="button"
-              data-bs-target={`#${id}`}
-              data-bs-slide="next"
+              onClick={goNext}
+              aria-label="Next image"
+              style={{ width: "12%" }}
             >
               <span className="carousel-control-next-icon bg-dark rounded-circle" />
             </button>
+            <div className="text-center mt-2 small text-muted">
+              {activeIndex + 1} / {images.length}
+            </div>
           </>
         )}
       </div>
@@ -1419,10 +1420,7 @@ const demographyDistrictId = safeDemography?.demographyId;
             {/* ===== IMAGE SLIDER ===== */}
             <div className="mt-4">
               <h6 className="section-title">Product Images</h6>
-              <ImageSlider
-                images={getProductImages(productHtml)}
-                id="productImageSlider"
-              />
+              <ImageSlider images={getProductImages(productHtml)} />
             </div>
           </>
         ) : (

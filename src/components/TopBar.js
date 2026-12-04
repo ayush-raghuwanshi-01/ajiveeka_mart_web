@@ -10,6 +10,7 @@ function TopBar() {
   const [fontSize, setFontSize] = useState(16);
 
   useEffect(() => {
+    document.documentElement.removeAttribute("data-theme");
     if (darkMode) {
       document.body.classList.add("bg-dark", "text-light");
     } else {
@@ -19,7 +20,8 @@ function TopBar() {
   }, [darkMode]);
 
   useEffect(() => {
-    document.body.style.fontSize = `${fontSize}px`;
+    document.body.style.fontSize = "";
+    document.documentElement.style.fontSize = `${fontSize}px`;
   }, [fontSize]);
 
   const toggleTheme = () => setDarkMode((prev) => !prev);
@@ -86,9 +88,7 @@ function TopBar() {
           </Dropdown.Toggle>
 
           <Dropdown.Menu>
-            <Dropdown.Item href="#main-content">Skip to Main Content</Dropdown.Item>
-            <Dropdown.Item href="/accessibility">Accessibility Help</Dropdown.Item>
-            <Dropdown.Item href="/feedback">Feedback</Dropdown.Item>
+            <Dropdown.Item href="#main-content">{t("ui.skipToContent")}</Dropdown.Item>
           </Dropdown.Menu>
         </Dropdown>
       </div>

@@ -50,5 +50,378 @@
         "highLow": "Price: High to Low",
         "availability": "Availability",
         "categories": "Categories"
+    },
+    "ui": {
+        "skipToContent": "Skip to Main Content",
+        "search": "Search",
+        "searchPlaceholder": "Search for products, categories",
+        "searchShort": "Search...",
+        "authenticProducts": "Authentic Products",
+        "madeByArtisans": "Made by local artisans",
+        "empoweringWomen": "Empowering Women",
+        "supportingLivelihoods": "Supporting livelihoods",
+        "secureShopping": "Secure Shopping",
+        "safeTrusted": "Safe & trusted platform",
+        "outOfStock": "Out of Stock",
+        "reviews": "{{count}} reviews",
+        "onlyLeft": "Only {{count}} left",
+        "off": "OFF",
+        "needSupport": "Need Support?",
+        "reachOut": "Reach out to us and we will get back to you!",
+        "getInTouch": "Get in touch",
+        "contactUs": "Contact Us",
+        "terms": "Terms and Conditions",
+        "privacy": "Privacy Policy",
+        "paymentPolicy": "Payment Policy",
+        "dailyCalendar": "Daily Calendar {{year}}",
+        "designedBy": "Designed and developed by Center of Excellence (CoE), MPSEDC.",
+        "shippingReturns": "Shipping & Returns",
+        "verifiedBuyer": "Verified Buyer",
+        "wishlist": "Wishlist",
+        "myWishlist": "My Wishlist",
+        "wishlistEmpty": "Your wishlist is empty",
+        "continueShopping": "Continue Shopping",
+        "yourCart": "Your Shopping Cart",
+        "cartEmpty": "Your cart is empty.",
+        "item": "Item",
+        "items": "Items",
+        "quantity": "Quantity",
+        "noAddress": "No address found. Please add a new address.",
+        "placeOrderCod": "Place Order (COD)",
+        "proceedCheckout": "Proceed To Checkout",
+        "myOrders": "My Orders",
+        "noOrders": "No orders found",
+        "noOrdersHint": "Try changing your filters or search keywords",
+        "viewDetails": "View Details",
+        "backToOrders": "Back to Orders",
+        "cancelItem": "Cancel This Item",
+        "cancelOrder": "Cancel Entire Order",
+        "returnItem": "Return Item",
+        "chatSupport": "Chat with Support",
+        "downloadInvoice": "Download Invoice",
+        "username": "Username",
+        "password": "Password",
+        "enterUsername": "Enter username",
+        "enterPassword": "Enter password",
+        "forgotPassword": "Forgot Password?",
+        "captcha": "Captcha",
+        "enterCaptcha": "Enter captcha",
+        "pleaseWait": "Please wait...",
+        "backHome": "Back to Home",
+        "noAccount": "Don't have an account?",
+        "signUp": "Sign up",
+        "otp": "OTP",
+        "oneTimePassword": "One-Time Password (OTP)",
+        "enterOtp": "Enter OTP",
+        "verifyOtp": "Verify OTP",
+        "verifying": "Verifying...",
+        "resendOtp": "Resend OTP",
+        "resendIn": "Resend OTP in {{seconds}}s",
+        "backToLogin": "Back to Login",
+        "loginHint": "Login to continue shopping",
+        "otpLoginHint": "Enter OTP to complete login",
+        "loginWithOtp": "Login with OTP",
+        "useOtpAsPassword": "Use your OTP as a password",
+        "mobileNumber": "Mobile Number",
+        "enterMobile": "Enter mobile number",
+        "enterMobile10": "Enter 10-digit mobile",
+        "selectUser": "Select User",
+        "sendOtp": "Send OTP",
+        "sending": "Sending...",
+        "fetch": "Fetch",
+        "goToLogin": "Go to Login Page",
+        "forgotTitle": "Forgot password",
+        "forgotHint": "Enter your mobile number to continue",
+        "otpResetHint": "Enter your mobile number to receive a reset OTP.",
+        "aboutTitle": "ABOUT US",
+        "contactSubtitle": "Get in touch with MP Ajeevika Mart for support, queries, or assistance.",
+        "officeAddress": "Office Address",
+        "phoneSupport": "Phone Support",
+        "status": {
+            "delivered": "Delivered",
+            "cancelled": "Cancelled",
+            "payment_failed": "Payment Failed",
+            "confirmed": "Confirmed",
+            "pending": "Pending",
+            "processing": "Processing",
+            "shipped": "Shipped",
+            "in_transit": "In Transit",
+            "returned": "Returned",
+            "unknown": "Unknown"
+        },
+        "odop": {
+            "title": "ONE DISTRICT ONE PRODUCT",
+            "subtitle": "Explore unique, locally crafted products that showcase the heritage, skills, and identity of every district in Madhya Pradesh.",
+            "districts": "Districts",
+            "products": "Products",
+            "artisans": "Artisans",
+            "searchDistrict": "Search district or cluster...",
+            "found": "{{count}} found",
+            "district": "District",
+            "sortOrder": "Toggle sort order",
+            "loadingDistricts": "Loading districts...",
+            "noDistricts": "No districts found",
+            "trySearch": "Try adjusting your search query.",
+            "showingDistricts": "Showing {{shown}} of {{total}} districts",
+            "all": "All",
+            "loadingDetails": "Loading district details...",
+            "noDetail": "No detail data available",
+            "loadFailed": "Failed to load detail data",
+            "noName": "No district name provided",
+            "goBack": "Go Back",
+            "backToOdop": "Back to ODOP",
+            "mpOdop": "Madhya Pradesh · ODOP",
+            "exploreDistrict": "Explore the unique One District One Product offerings from this district",
+            "districtProducts": "District Products",
+            "dpiitProduct": "DPIIT Product",
+            "mofpiProduct": "MOFPI Product",
+            "noDescription": "Description not available for this product.",
+            "noImages": "No images available.",
+            "oneDistrict": "One District",
+            "oneProduct": "One Product",
+            "discover": "Discover unique products from every district of Madhya Pradesh.",
+            "madhyaPradesh": "Madhya Pradesh",
+            "product1": "Product 1",
+            "product2": "Product 2",
+            "loading": "Loading...",
+            "loadingData": "Loading district data...",
+            "comingSoon": "Coming Soon"
+        }
+    },
+    "legal": {
+        "terms": {
+            "title": "Terms and Conditions",
+            "effective": "Effective Date: 21/01/2026",
+            "sections": [
+                {
+                    "heading": "1. Acceptance of These Terms",
+                    "paragraphs": [
+                        "These Terms and Conditions (the \"Terms\") are a legally binding agreement between you and www.mpsrlmaajeevikamart.mp.gov.in e-commerce portal. By using our website or any services provided by www.mpsrlmaajeevikamart.mp.gov.in (referred to collectively as our \"Services\"), you agree to these Terms. Please read them carefully. If you do not agree to these Terms, you should not use our Services."
+                    ]
+                },
+                {
+                    "heading": "2. Your Privacy",
+                    "paragraphs": [
+                        "Your privacy is important to us. Our Privacy Policy outlines how we collect, use, and protect your personal information when you use our Services. By using www.mpsrlmaajeevikamart.mp.gov.in, you agree to our Privacy Policy and consent to the processing of your personal information as described."
+                    ]
+                },
+                {
+                    "heading": "3. Your Account with www.mpsrlmaajeevikamart.mp.gov.in",
+                    "intro": "To use some of our Services, you may need to create an account. Here’s what you need to know:",
+                    "items": [
+                        { "label": "Eligibility:", "text": "You must be at least 18 years old to use our Services. If you’re under 18 but over 13, you can use our Services only with the involvement of a parent or guardian. Accounts for those under 13 are not permitted." },
+                        { "label": "Accuracy of Information:", "text": "Please provide accurate and truthful information when creating an account. Impersonation or using false information is strictly prohibited." },
+                        { "label": "Responsibility:", "text": "You are responsible for all activities that occur under your account. Keep your password secure and do not share it with others." },
+                        { "label": "Account Security:", "text": "You are responsible for maintaining the security of your account. If you suspect any unauthorized use, please contact us immediately." }
+                    ]
+                },
+                {
+                    "heading": "4. Your Content",
+                    "paragraphs": [
+                        "Content you post through our Services is your content. You retain ownership, but by posting content, you give www.mpsrlmaajeevikamart.mp.gov.in a license to use it to provide and promote our Services."
+                    ],
+                    "items": [
+                        { "label": "Responsibility:", "text": "You are responsible for the content you post. Ensure you have the rights to share any content and that it does not violate any laws or third-party rights." },
+                        { "label": "License:", "text": "By posting content, you grant www.mpsrlmaajeevikamart.mp.gov.in a non-exclusive, worldwide, royalty-free license to use, modify, and distribute your content for the purposes of operating, promoting, and improving our Services." },
+                        { "label": "Prohibited Content:", "text": "You may not post content that is harmful, misleading or violates our policies. We reserve the right to remove any content that violates these Terms." }
+                    ]
+                },
+                {
+                    "heading": "5. Use of Services",
+                    "intro": "We grant you a limited license to use our Services under these Terms. However, you must not misuse our Services:",
+                    "items": [
+                        { "label": "Legal Compliance:", "text": "You agree to comply with all applicable laws and regulations." },
+                        { "label": "No Hacking:", "text": "You must not interfere with or disrupt our Services, such as by introducing viruses or other harmful code." },
+                        { "label": "Respect for Others:", "text": "Use our Services in a manner that respects others' rights and privacy." }
+                    ]
+                },
+                {
+                    "heading": "6. Termination",
+                    "items": [
+                        { "text": "You may terminate your account at any time." },
+                        { "label": "Termination by You:", "text": "You may close your account at any time. Termination of your account will not affect the availability of your content posted prior to termination." },
+                        { "label": "Termination by www.mpsrlmaajeevikamart.mp.gov.in:", "text": "We reserve the right to suspend or terminate your account if you violate these Terms. If your account is terminated, you may lose access to your account and any content associated with it." }
+                    ]
+                },
+                {
+                    "heading": "7. Warranties and Limitation of Liability",
+                    "items": [
+                        { "label": "Products:", "text": "www.mpsrlmaajeevikamart.mp.gov.in does not manufacture the products sold through our Services. We do not make any warranties about the quality, safety or legality of the products listed." },
+                        { "label": "Service Availability:", "text": "Our Services are provided \"as is\" and \"as available\" without any warranties. We do not guarantee that our Services will be uninterrupted or error-free." },
+                        { "label": "Liability:", "text": "To the maximum extent permitted by law, www.mpsrlmaajeevikamart.mp.gov.in is not liable for any indirect, incidental or consequential damages arising out of your use of our Services." }
+                    ]
+                },
+                {
+                    "heading": "8. Indemnification",
+                    "paragraphs": [
+                        "You agree to indemnify and hold www.mpsrlmaajeevikamart.mp.gov.in harmless from any claims, damages, losses or expenses arising from your use of our Services, your violation of these Terms, or your infringement of any third-party rights."
+                    ]
+                },
+                {
+                    "heading": "9. Disputes with Other Users",
+                    "paragraphs": [
+                        "If you have a dispute with another user, we encourage you to resolve it directly with them. www.mpsrlmaajeevikamart.mp.gov.in is not responsible for mediating or resolving disputes between users."
+                    ]
+                },
+                {
+                    "heading": "10. Dispute Resolution",
+                    "paragraphs": [
+                        "If a dispute arises between you and www.mpsrlmaajeevikamart.mp.gov.in, we encourage you to contact us to seek a resolution. If we cannot resolve the dispute through informal means, the matter will be resolved through binding arbitration."
+                    ]
+                },
+                {
+                    "heading": "11. Changes to Terms",
+                    "paragraphs": [
+                        "We may update these Terms from time to time. If we make significant changes, we will notify you by posting the changes on our website or by sending you an email. Continued use of our Services after any changes indicates your acceptance of the new Terms."
+                    ]
+                }
+            ]
+        },
+        "privacy": {
+            "title": "Privacy Policy",
+            "updated": "Last updated:",
+            "updatedValue": "March 2025",
+            "sections": [
+                {
+                    "heading": "1. Introduction",
+                    "paragraphs": [
+                        "Aajeevika Mart is committed to protecting the privacy and personal information of its users. This Privacy Policy explains how Aajeevika Mart collects, uses, stores, and protects information provided by customers, Self-Help Groups (SHGs), sellers, and other stakeholders while using the Aajeevika Mart website and mobile application.",
+                        "By accessing or using the platform, users agree to the terms of this Privacy Policy."
+                    ]
+                },
+                {
+                    "heading": "2. Information We Collect",
+                    "groups": [
+                        {
+                            "heading": "2.1 Personal Information",
+                            "items": ["Full name", "Mobile number", "Email address", "Delivery address", "Login credentials", "Government-issued IDs (for SHG/Seller verification, if applicable)"]
+                        },
+                        {
+                            "heading": "2.2 Transactional Information",
+                            "items": ["Order details", "Payment mode and transaction reference number", "Order history, refunds, and cancellations"],
+                            "note": "(Note: Aajeevika Mart does not store sensitive payment details such as card numbers or CVV.)"
+                        },
+                        {
+                            "heading": "2.3 Location Information",
+                            "items": ["Delivery location for order fulfillment", "Live location for order tracking (only with user consent)"]
+                        },
+                        {
+                            "heading": "2.4 Technical Information",
+                            "items": ["Device information (model, OS version)", "App usage data and logs", "IP address and browser type"]
+                        }
+                    ]
+                },
+                {
+                    "heading": "3. Purpose of Data Collection",
+                    "items": [
+                        "Register and manage user accounts",
+                        "Process and deliver orders",
+                        "Enable order tracking and delivery updates",
+                        "Verify SHGs, sellers, and members",
+                        "Process payments, refunds, and cancellations",
+                        "Improve platform performance and user experience",
+                        "Communicate order status, offers, and important updates",
+                        "Comply with legal and regulatory requirements"
+                    ]
+                },
+                {
+                    "heading": "4. Information Sharing and Disclosure",
+                    "items": [
+                        "With delivery partners for order fulfillment",
+                        "With SHGs/sellers for order processing",
+                        "With payment gateways for transaction processing",
+                        "With government authorities, if legally required"
+                    ],
+                    "paragraphs": ["Aajeevika Mart does not sell or rent personal data to third parties."]
+                },
+                {
+                    "heading": "5. Data Security",
+                    "items": [
+                        "User data is protected using industry-standard security measures.",
+                        "Secure servers, encryption, and access controls are implemented.",
+                        "Only authorized personnel can access sensitive information."
+                    ],
+                    "paragraphs": ["Despite best efforts, no system is completely secure; users are encouraged to protect their account credentials."]
+                },
+                {
+                    "heading": "6. User Rights",
+                    "items": [
+                        "Access their personal information",
+                        "Update or correct profile details",
+                        "Request deletion or deactivation of their account",
+                        "Withdraw consent for optional data usage"
+                    ],
+                    "paragraphs": ["Requests can be raised through customer support."]
+                },
+                {
+                    "heading": "7. Data Retention",
+                    "items": [
+                        "Personal and transactional data is retained only as long as required for operational, legal, or regulatory purposes.",
+                        "Data may be retained in anonymized form for reporting and analytics."
+                    ]
+                }
+            ]
+        },
+        "payment": {
+            "shippingTab": "Shipping Policy",
+            "returnTab": "Return & Exchange",
+            "cancelTab": "Cancellation Policy",
+            "shipping": {
+                "title": "Shipping Policy",
+                "intro": "At www.mpsrlmaajeevikamart.mp.gov.in, we aim to ensure that your experience with us is smooth and satisfying from the moment you place your order to the time it arrives at your doorstep. Here’s what you need to know about our shipping process:",
+                "blocks": [
+                    { "heading": "Shipping Process", "text": "While we collaborate with trusted partners to bring you the best products from Madhya Pradesh, we take care of the shipping process ourselves to ensure your order arrives in perfect condition." },
+                    { "heading": "Estimated Delivery Time", "text": "Once you place your order, team begins the careful process of preparing it for shipment. We aim to dispatch your items as quickly as possible. Typically, orders are processed within 2-3 business days, and you can expect to receive your order within 7-10 business days after dispatch." },
+                    { "heading": "Tracking Your Order", "text": "We provide tracking information as soon as your order is shipped. This allows you to follow your order’s journey from our hands to yours, ensuring you know exactly when to expect your delivery." },
+                    { "heading": "Delivery Partners", "text": "We work with reliable delivery partners who are familiar with the unique challenges of shipping from the all region of Madhya Pradesh. This ensures that your products arrive safely and on time, no matter where you are." },
+                    { "heading": "Customer Support", "text": "If you have any questions or concerns about your order, team will help you instantly. Whether it’s tracking your shipment or addressing any issues, we’re just a call or email away." },
+                    { "heading": "Satisfaction Guaranteed", "text": "At www.mpsrlmaajeevikamart.mp.gov.in, we stand by the quality of our products and the care we take in delivering them to you. If you encounter any issues with your order, please contact us, and we’ll do our best to make it right." }
+                ]
+            },
+            "return": {
+                "title": "Return & Exchange Policy",
+                "intro": "www.mpsrlmaajeevikamart.mp.gov.in offers a return and exchange window of up to 24 hours from the time of delivery. Any issues related to your order must be reported within this period to be eligible for resolution.",
+                "groups": [
+                    {
+                        "heading": "For fastest resolution:",
+                        "items": [
+                            "Whatsapp or call us within 24 hours of delivery.",
+                            "Provide your order ID, photos of the outer and inner packaging, and a clear unboxing video showing the label and item condition."
+                        ]
+                    },
+                    {
+                        "heading": "Returns/Exchanges are eligible only if:",
+                        "items": [
+                            "The product is physically damaged or broken",
+                            "The seal was tampered with at the time of delivery.",
+                            "An incorrect product was delivered.",
+                            "The product is expired at the time of delivery"
+                        ]
+                    }
+                ],
+                "after": "All items must be returned unused, unopened, and in original packaging. Used or opened items are not eligible for return/exchange.",
+                "approvedHeading": "Once the return is approved:",
+                "approved": [
+                    "Pickup will be arranged from the original delivery address",
+                    "Replacements will be shipped within 6–10 working days after pickup."
+                ],
+                "note": "Note: No returns or exchanges will be accepted for products under promotions, sale events, or gift packs."
+            },
+            "cancellation": {
+                "title": "Cancellation Policy",
+                "intro": "Cancellations are only accepted if the order has not been shipped. To request cancellation, WhatsApp or call us immediately after placing your order.",
+                "items": [
+                    "If approved, a full refund will be processed to your original payment method within 07–10 business days.",
+                    "If the order is already shipped, cancellation requests will not be accepted."
+                ],
+                "rights": "www.mpsrlmaajeevikamart.mp.gov.in reserves the right to cancel orders due to:",
+                "reasons": [
+                    "Product unavailability",
+                    "Pricing or listing errors",
+                    "Incomplete customer information",
+                    "Suspicious or repeated return behavior"
+                ]
+            }
+        }
     }
 }

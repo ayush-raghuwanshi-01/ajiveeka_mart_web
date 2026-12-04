@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useDispatch } from "react-redux";
 import {
   Navbar,
@@ -17,8 +17,9 @@ import {
   FaUserPlus, FaHome, FaLayerGroup, FaRegCircle,
   FaThLarge, FaCog, FaBorderAll, FaShoppingBag,
   FaCoffee, FaLeaf, FaUserCircle, FaBolt, FaTag, FaListUl,
-  FaSun, FaMoon
+  FaSun, FaMoon, FaHeart
 } from "react-icons/fa";
+import { useWishlist } from "../context/WishlistContext";
 import { getCategories } from "../services/categoryService";
 import { useAuth } from "../context/AuthContext";
 import { LogoutModal } from "./Modal/LogoutModal";
@@ -41,6 +42,7 @@ function NavBar() {
     const uniqueIds = new Set(state.cart.items.map(item => item.id));
     return uniqueIds.size;
   });
+  const { wishlistCount } = useWishlist();
 
   const { t, i18n } = useTranslation();
   const lang = i18n.language;
@@ -48,6 +50,28 @@ function NavBar() {
   const [darkMode, setDarkMode] = useState(localStorage.getItem("theme") === "dark");
   const [fontSize, setFontSize] = useState(16);
   const [isSticky, setIsSticky] = useState(false);
+  const a11yBarRef = useRef(null);
+  const [a11yBarHeight, setA11yBarHeight] = useState(0);
+
+  useEffect(() => {
+    const el = a11yBarRef.current;
+    if (!el) return undefined;
+
+    const measure = () => {
+      const height = el.offsetHeight || 0;
+      setA11yBarHeight(height);
+      document.documentElement.style.setProperty("--a11y-bar-height", `${height}px`);
+    };
+
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    window.addEventListener("resize", measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener("resize", measure);
+    };
+  }, []);
 
   useEffect(() => {
     const handleScroll = () => {
@@ -62,6 +86,7 @@ function NavBar() {
   }, []);
 
   useEffect(() => {
+    document.documentElement.removeAttribute("data-theme");
     if (darkMode) {
       document.body.classList.add("bg-dark", "text-light");
     } else {
@@ -71,7 +96,8 @@ function NavBar() {
   }, [darkMode]);
 
   useEffect(() => {
-    document.body.style.fontSize = `${fontSize}px`;
+    document.body.style.fontSize = "";
+    document.documentElement.style.fontSize = `${fontSize}px`;
   }, [fontSize]);
 
   const toggleTheme = () => setDarkMode((prev) => !prev);
@@ -84,6 +110,11 @@ function NavBar() {
     i18n.changeLanguage(newLang);
     localStorage.setItem("lang", newLang);
   };
+
+  useEffect(() => {
+    const savedLang = localStorage.getItem("lang");
+    if (savedLang) i18n.changeLanguage(savedLang);
+  }, [i18n]);
 
   useEffect(() => {
     const fetchCategories = async () => {
@@ -125,7 +156,7 @@ function NavBar() {
   return (
     <div className="header-wrapper">
       {/* Top Bar */}
-      <div className="top-bar-custom d-none d-lg-flex bg-dark-blue">
+      <div className="top-bar-custom d-none d-lg-flex bg-dark-blue" ref={a11yBarRef}>
         <Container fluid className="px-4 d-flex justify-content-between align-items-center">
           <div className="d-flex align-items-center top-bar-left">
             <img src={`${IMAGE_URL}/images/India_flag_300.png`} width="20" alt="India Flag" className="me-2" />
@@ -161,14 +192,13 @@ function NavBar() {
               </Dropdown.Toggle>
 
               <Dropdown.Menu>
-                <Dropdown.Item href="#main-content">Skip to Main Content</Dropdown.Item>
-                <Dropdown.Item href="/accessibility">Accessibility Help</Dropdown.Item>
-                <Dropdown.Item href="/feedback">Feedback</Dropdown.Item>
+                <Dropdown.Item href="#main-content">{t("ui.skipToContent")}</Dropdown.Item>
               </Dropdown.Menu>
             </Dropdown>
           </div>
         </Container>
       </div>
+      <div className="top-bar-spacer d-none d-lg-block" style={{ height: a11yBarHeight }} aria-hidden="true" />
 
       {/* Middle Bar */}
       <div className="middle-bar-custom bg-white border-bottom">
@@ -178,6 +208,19 @@ function NavBar() {
             <img src={`${IMAGE_URL}/images/logo4.png`} width="165" alt="Aajeevika Mart" />
           </div>
           <div className="d-flex align-items-center right-actions gap-3 mt-3 mt-md-0">
+            {/* Wishlist icon (desktop) */}
+            <OverlayTrigger
+              placement="bottom"
+              overlay={<Tooltip id="wishlist-tooltip">Wishlist</Tooltip>}
+            >
+              <div className="position-relative d-none d-lg-block">
+                <Link to="/wishlist" className="fs-3" style={{ color: "#e91e63" }}>
+                  <FaHeart />
+                  {wishlistCount > 0 && <Badge bg="danger" pill className="position-absolute top-0 start-100 translate-middle badge-custom">{wishlistCount}</Badge>}
+                </Link>
+              </div>
+            </OverlayTrigger>
+
             {/* Cart icon in middle bar (desktop) */}
             <OverlayTrigger
               placement="bottom"
@@ -228,8 +271,18 @@ function NavBar() {
         <Container fluid className="px-4">
           <Navbar.Toggle aria-controls="menu-bar" />
 
-          {/* Mobile Cart */}
+          {/* Mobile Wishlist + Cart */}
           <div className="d-flex align-items-center ms-auto d-lg-none">
+            <div className="position-relative me-3">
+              <Link to="/wishlist" className="fs-4" style={{ color: "#e91e63" }}>
+                <FaHeart />
+                {wishlistCount > 0 && (
+                  <Badge bg="danger" pill className="position-absolute top-0 start-100 translate-middle badge-custom">
+                    {wishlistCount}
+                  </Badge>
+                )}
+              </Link>
+            </div>
             <div className="position-relative">
               <Link to="/cart" className="text-danger fs-4">
                 <FaShoppingCart />
@@ -294,8 +347,8 @@ function NavBar() {
         {showSearch && (
           <div className="search-floating bg-white shadow rounded p-2 position-absolute top-100 start-50 translate-middle-x">
             <Form className="d-flex flex-grow-1">
-              <Form.Control placeholder="Search..." className="me-2" autoFocus />
-              <Button variant="dark">Search</Button>
+              <Form.Control placeholder={t("ui.searchShort")} className="me-2" autoFocus />
+              <Button variant="dark">{t("ui.search")}</Button>
             </Form>
             <Button variant="outline-danger" size="sm" className="ms-2" onClick={() => setShowSearch(false)}><FaTimes /></Button>
           </div>
@@ -331,6 +384,20 @@ function NavBar() {
           top: 0;
           left: 0;
           animation: slideDown 0.3s ease-in-out forwards;
+        }
+
+        @media (min-width: 992px) {
+          .top-bar-custom {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            z-index: 1050;
+          }
+
+          .sticky-nav {
+            top: var(--a11y-bar-height, 0px);
+          }
         }
 
         @keyframes slideDown {

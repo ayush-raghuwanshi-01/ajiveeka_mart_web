@@ -217,14 +217,32 @@ useEffect(() => {
 
     try {
       if (isEditMode) {
-        await dispatch(editProduct(payload)).unwrap();
+        const data = await dispatch(editProduct(payload)).unwrap();
+        if (data?.errorMessage) {
+          setErrorMessage(data.errorMessage);
+          await Swal.fire({
+            icon: "error",
+            title: "Cannot update",
+            text: data.errorMessage,
+          });
+          return;
+        }
         setSuccessMessage(
-          editSuccessMessage || "✅ Product updated successfully!",
+          data?.successMessage || editSuccessMessage || "✅ Product updated successfully!",
         );
       } else {
-        await dispatch(saveProduct(payload)).unwrap();
+        const data = await dispatch(saveProduct(payload)).unwrap();
+        if (data?.errorMessage) {
+          setErrorMessage(data.errorMessage);
+          await Swal.fire({
+            icon: "error",
+            title: "Cannot save",
+            text: data.errorMessage,
+          });
+          return;
+        }
         setSuccessMessage(
-          saveSuccessMessage || "✅ Product added successfully!",
+          data?.successMessage || saveSuccessMessage || "✅ Product added successfully!",
         );
       }
 
@@ -233,7 +251,12 @@ useEffect(() => {
       }, 1500);
     } catch (err) {
       console.error("Submit failed:", err);
-      setErrorMessage(err || "Failed to save product. Please try again.");
+      const msg =
+        err?.errorMessage ||
+        (typeof err === "string" ? err : null) ||
+        "Failed to save product. Please try again.";
+      setErrorMessage(msg);
+      await Swal.fire({ icon: "error", title: "Cannot update", text: msg });
     }
   };
 

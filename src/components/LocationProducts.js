@@ -1,8 +1,10 @@
 import React, { useEffect, useState } from "react";
+import { useTranslation } from "react-i18next";
 import MPOdopMap from "./MPOdopMap";
 
 function LocationProducts() {
   const IMAGE_BASE_URL = process.env.REACT_APP_IMAGE_BASE_URL || "/assets";
+  const { t } = useTranslation();
 
   const [windowWidth, setWindowWidth] = useState(window.innerWidth);
 
@@ -115,7 +117,7 @@ function LocationProducts() {
             }}
           >
             
-            Madhya Pradesh
+            {t("ui.odop.madhyaPradesh")}
           </div>
 
           {/* Heading */}
@@ -128,8 +130,8 @@ function LocationProducts() {
               fontSize: isMobile ? "28px" : isTablet ? "30px" : "36px",
             }}
           >
-            <span style={{ display: "block", color: "#1a3d2b" }}>One District</span>
-            <span style={{ display: "block", color: "#c62828" }}>One Product</span>
+            <span style={{ display: "block", color: "#1a3d2b" }}>{t("ui.odop.oneDistrict")}</span>
+            <span style={{ display: "block", color: "#c62828" }}>{t("ui.odop.oneProduct")}</span>
           </h2>
 
           {/* Description */}
@@ -143,7 +145,7 @@ function LocationProducts() {
               fontWeight: "450",
             }}
           >
-            Discover unique products from every district of Madhya Pradesh.
+            {t("ui.odop.discover")}
           </p>
 
         

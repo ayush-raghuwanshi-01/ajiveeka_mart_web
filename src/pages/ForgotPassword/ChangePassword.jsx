@@ -40,6 +40,7 @@ export default function ChangePassword() {
 
   const [showOldPassword, setShowOldPassword] = useState(false);
   const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [errors, setErrors] = useState({
     oldPassword: false,
@@ -359,18 +360,27 @@ export default function ChangePassword() {
               <Col md={12}>
                 <Form.Group>
                   <Form.Label>{sanitizeText("Confirm New Password")} <span style={{ color: "red" }}>*</span></Form.Label>
-                  <Form.Control
-                    type="password"
-                    value={confirmPassword}
-                    isInvalid={errors.confirmPassword}
-                    onChange={(e) => {
-                      setConfirmPassword(e.target.value);
-                      setErrors((p) => ({ ...p, confirmPassword: false }));
-                    }
-
-                    }
-                    required
-                  />
+                  <InputGroup>
+                    <Form.Control
+                      type={showConfirmPassword ? "text" : "password"}
+                      value={confirmPassword}
+                      isInvalid={errors.confirmPassword}
+                      onChange={(e) => {
+                        setConfirmPassword(e.target.value);
+                        setErrors((p) => ({ ...p, confirmPassword: false }));
+                      }}
+                      required
+                    />
+                    <Button
+                      variant="link"
+                      className="text-secondary text-decoration-none"
+                      onClick={() => setShowConfirmPassword((prev) => !prev)}
+                      tabIndex={-1}
+                      aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                    >
+                      {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
+                    </Button>
+                  </InputGroup>
                 </Form.Group>
               </Col>
 

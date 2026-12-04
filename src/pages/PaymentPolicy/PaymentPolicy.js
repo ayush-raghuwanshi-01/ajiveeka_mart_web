@@ -1,120 +1,78 @@
 import React, { useState } from "react";
+import { useTranslation } from "react-i18next";
 import "./PaymentPolicy.css";
 
+const asList = (value) => (Array.isArray(value) ? value : []);
+
 const PaymentPolicy = () => {
+  const { t } = useTranslation();
   const [activeTab, setActiveTab] = useState("shipping");
 
   const renderContent = () => {
-    switch (activeTab) {
-      case "shipping":
-        return (
-          <>
-            <h3>Shipping Policy</h3>
-            <p>
-              At www.mpsrlmaajeevikamart.mp.gov.in, we aim to ensure that your experience with us is smooth and satisfying from the moment you place your order to the time it arrives at your doorstep. Here’s what you need to know about our shipping process:
-            </p>
-
-            <h5>Shipping Process</h5>
-            <p>
-              While we collaborate with trusted partners to bring you the best products from Madhya Pradesh, we take care of the shipping process ourselves to ensure your order arrives in perfect condition.
-            </p>
-
-            <h5>Estimated Delivery Time</h5>
-            <p>
-             Once you place your order, team begins the careful process of preparing it for shipment. We aim to dispatch your items as quickly as possible. Typically, orders are processed within 2-3 business days, and you can expect to receive your order within 7-10 business days after dispatch.
-            </p>
-
-            <h5>Tracking Your Order</h5>
-            <p>
-              We provide tracking information as soon as your order is shipped. This allows you to follow your order’s journey from our hands to yours, ensuring you know exactly when to expect your delivery.
-            </p>
-            <h5>Delivery Partners</h5>
-<p>We work with reliable delivery partners who are familiar with the unique challenges of shipping from the all region of Madhya Pradesh. This ensures that your products arrive safely and on time, no matter where you are.
-
-</p>
-            <h5>Customer Support</h5>
-            <p>
-            If you have any questions or concerns about your order, team will help you instantly. Whether it’s tracking your shipment or addressing any issues, we’re just a call or email away.
-            </p>
-            <h5>Satisfaction Guaranteed</h5>
-            <p>
-At www.mpsrlmaajeevikamart.mp.gov.in, we stand by the quality of our products and the care we take in delivering them to you. If you encounter any issues with your order, please contact us, and we’ll do our best to make it right.
-            </p>
-          </>
-        );
-
-      case "return":
-        return (
-          <>
-            <h3>Return & Exchange Policy</h3>
-            <p>
-              www.mpsrlmaajeevikamart.mp.gov.in offers a return and exchange window of up to 24 hours from the time of delivery. Any issues related to your order must be reported within this period to be eligible for resolution.
-            </p>
-
-            <h5>For fastest resolution:</h5>
-            <ul>
-              <li>	Whatsapp or call us within 24 hours of delivery.</li>
-              <li>Provide your order ID, photos of the outer and inner packaging, and a clear unboxing video showing the label and item condition.
-
-</li>
-            </ul>
-
-            <h5>Returns/Exchanges are eligible only if:</h5>
-            <ul>
-              <li>	The product is physically damaged or broken</li>
-              <li>	The seal was tampered with at the time of delivery.</li>
-              <li>	An incorrect product was delivered.</li>
-              <li>The product is expired at the time of delivery</li>
-            </ul>
-
-            <p>
-             All items must be returned unused, unopened, and in original packaging. Used or opened items are not eligible for return/exchange.
-            </p>
-            <h5>Once the return is approved:</h5>
-            <ul>
-              <li>
-                Pickup will be arranged from the original delivery address
-              </li>
-              <li>Replacements will be shipped within 6–10 working days after pickup.</li>
-            </ul>
-            <b>
-Note: No returns or exchanges will be accepted for products under promotions, sale events, or gift packs.
-</b>
-          </>
-        );
-
-      case "cancellation":
-        return (
-          <>
-            <h3>Cancellation Policy</h3>
-            <p>
-              Cancellations are only accepted if the order has not been shipped.
-To request cancellation, WhatsApp or call us. Immediately after placing your order.
-
-            </p>
-
-          <ul>
-            <li>
-              	If approved, a full refund will be processed to your original payment method within 07–10 business days.
-            </li>
-<li>	If the order is already shipped, cancellation requests will not be accepted.
-
-</li>
-           </ul>
-
-            <p>www.mpsrlmaajeevikamart.mp.gov.in reserves the right to cancel orders due to:</p>
-            <ul>
-              <li>Product unavailability</li>
-              <li>Pricing or listing errors</li>
-              <li>Incomplete customer information</li>
-              <li>Suspicious or repeated return behavior</li>
-            </ul>
-          </>
-        );
-
-      default:
-        return null;
+    if (activeTab === "shipping") {
+      const blocks = asList(t("legal.payment.shipping.blocks", { returnObjects: true }));
+      return (
+        <>
+          <h3>{t("legal.payment.shipping.title")}</h3>
+          <p>{t("legal.payment.shipping.intro")}</p>
+          {blocks.map((block) => (
+            <div key={block.heading}>
+              <h5>{block.heading}</h5>
+              <p>{block.text}</p>
+            </div>
+          ))}
+        </>
+      );
     }
+
+    if (activeTab === "return") {
+      const groups = asList(t("legal.payment.return.groups", { returnObjects: true }));
+      const approved = asList(t("legal.payment.return.approved", { returnObjects: true }));
+      return (
+        <>
+          <h3>{t("legal.payment.return.title")}</h3>
+          <p>{t("legal.payment.return.intro")}</p>
+          {groups.map((group) => (
+            <div key={group.heading}>
+              <h5>{group.heading}</h5>
+              <ul>
+                {asList(group.items).map((item) => (
+                  <li key={item}>{item}</li>
+                ))}
+              </ul>
+            </div>
+          ))}
+          <p>{t("legal.payment.return.after")}</p>
+          <h5>{t("legal.payment.return.approvedHeading")}</h5>
+          <ul>
+            {approved.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+          <b>{t("legal.payment.return.note")}</b>
+        </>
+      );
+    }
+
+    const reasons = asList(t("legal.payment.cancellation.reasons", { returnObjects: true }));
+    const items = asList(t("legal.payment.cancellation.items", { returnObjects: true }));
+    return (
+      <>
+        <h3>{t("legal.payment.cancellation.title")}</h3>
+        <p>{t("legal.payment.cancellation.intro")}</p>
+        <ul>
+          {items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+        <p>{t("legal.payment.cancellation.rights")}</p>
+        <ul>
+          {reasons.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      </>
+    );
   };
 
   return (
@@ -124,19 +82,19 @@ To request cancellation, WhatsApp or call us. Immediately after placing your ord
           className={activeTab === "shipping" ? "active" : ""}
           onClick={() => setActiveTab("shipping")}
         >
-          Shipping Policy
+          {t("legal.payment.shippingTab")}
         </button>
         <button
           className={activeTab === "return" ? "active" : ""}
           onClick={() => setActiveTab("return")}
         >
-          Return & Exchange
+          {t("legal.payment.returnTab")}
         </button>
         <button
           className={activeTab === "cancellation" ? "active" : ""}
           onClick={() => setActiveTab("cancellation")}
         >
-          Cancellation Policy
+          {t("legal.payment.cancelTab")}
         </button>
       </div>
 

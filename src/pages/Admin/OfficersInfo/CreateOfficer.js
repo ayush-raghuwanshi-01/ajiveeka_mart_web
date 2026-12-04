@@ -311,6 +311,10 @@ function CreateOfficer() {
       (o) => String(o.value) === String(office),
     );
 
+    const departmentDemoId = block
+      ? Number(block)
+      : Number(selectedDistrict?.value || demographyDistrictId1 || 0);
+
     const newOfficer = {
       selectedUserType: userType,
       isDistrictLogin: isDistrict,
@@ -320,8 +324,13 @@ function CreateOfficer() {
         mobileNo: mobile.trim(),
         district:
           userType === "warehouse"
-            ? "1"
-            : String(selectedDistrict?.value || ""),
+            ? "15" // Madhya Pradesh state demography id
+            : String(
+                selectedDistrict?.value ||
+                  demographyDistrictId1 ||
+                  departmentDemoId ||
+                  "",
+              ),
       },
       warehouseId: Number(selectedWarehouse),
       designation: designation.trim(),
@@ -329,7 +338,10 @@ function CreateOfficer() {
         userType === "department" || userType === "warehouse"
           ? {
             officeId: Number(selectedOffice?.value),
-            demographyId: Number(user?.demography?.demoGraphyId || 1),
+            demographyId:
+              userType === "warehouse"
+                ? 15 // Madhya Pradesh state demography id
+                : departmentDemoId,
             subDepartmentId: 2,
           }
           : null,

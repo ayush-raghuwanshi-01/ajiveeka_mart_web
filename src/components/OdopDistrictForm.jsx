@@ -11,6 +11,7 @@ import {
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import "bootstrap/dist/css/bootstrap.min.css";
+import api from "../services/api";
 
 const BASE_URL = process.env.REACT_APP_API_URL;
 
@@ -132,11 +133,8 @@ export default function OdopDistrictForm() {
     Object.entries(formData).forEach(([k, v]) => v && fd.append(k, v));
 
     try {
-      const res = await fetch(
-        `${BASE_URL}/mpmart/updateOdopData/${selectedDistrict}`,
-        { method: "POST", body: fd }
-      );
-      if (!res.ok) throw new Error();
+      // Must use api client so Bearer token is sent — /mpmart/updateOdopData/** is authenticated.
+      await api.post(`/mpmart/updateOdopData/${selectedDistrict}`, fd);
       toast.success("ODOP data saved successfully");
       setInitialFormData(formData);
     } catch {

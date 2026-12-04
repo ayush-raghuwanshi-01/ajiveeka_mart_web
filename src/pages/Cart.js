@@ -10,6 +10,7 @@ import { useNavigate, useLocation } from "react-router-dom";
 import { useSelector, useDispatch } from "react-redux";
 import { updateQuantity, removeFromCart, clearCart } from "../store/cartSlice";
 import { useAuth } from "../context/AuthContext";
+import { useTranslation } from "react-i18next";
 import { toast } from "react-toastify";
 import { setCurrentOrder } from "../store/orderSlice";
 import api from "../services/api";
@@ -43,9 +44,10 @@ function Cart() {
   const { items: cartItems } = useSelector((state) => state.cart);
   const [orderData, setOrderData] = useState(null);
   const { user } = useAuth();
+  const { t } = useTranslation();
   const [paymentMode, setPaymentMode] = useState("ONLINE");
 
-  const [coupon, setCoupon] = useState("");
+  // const [coupon, setCoupon] = useState(""); // TODO(#10): coupon disabled
   const [message, setMessage] = useState("");
   const [discount, setDiscount] = useState(0);
 
@@ -292,6 +294,8 @@ function Cart() {
   const gstAmount = (subtotal - discountAmount) * gstRate;
   const total = subtotal - discountAmount + gstAmount + shipping;
 
+  // TODO(#10): Coupon disabled — fake client-only code, no real BE yet. Re-enable with real coupon API later.
+  /*
   const applyCoupon = () => {
     const code = coupon.trim().toLowerCase();
     if (code === "aajeevika10") {
@@ -303,6 +307,7 @@ function Cart() {
     }
     setTimeout(() => setMessage(""), 3000);
   };
+  */
 
   useEffect(() => {
     if (displayItems.length === 0) setDiscount(0);
@@ -394,31 +399,45 @@ function Cart() {
       return;
     }
     if (isBuyNow) {
+      // Buy Now: validate stock for both COD and Online (same API)
+      try {
+        const payload = {
+          inventoryId: buyNowItem.id,
+          quantity: buyNowItem.quantity,
+          paymentMode: paymentMode === "COD" ? 1 : 0,
+        };
+        const response = await api.post(`${APP_URL}/mpmart/buyNow/validateInventory`, payload, { withCredentials: true });
+        if (response.data.status !== true) {
+          Swal.fire({ icon: "error", title: "Stock Issue", text: response.data?.message || "Item is out of stock" });
+          return;
+        }
+      } catch (error) {
+        Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Item is out of stock" });
+        return;
+      }
       if (paymentMode === "COD") {
         createOrderForBuyNow();
       } else {
-        try {
-          const payload = { inventoryId: buyNowItem.id, quantity: buyNowItem.quantity, paymentMode: 0 };
-          const response = await api.post(`${APP_URL}/mpmart/buyNow/validateInventory`, payload, { withCredentials: true });
-          if (response.data.status === true) {
-            navigate("/paymentinfo", { state: { selectedAddressId, buyNowItem, isBuyNow: true } });
-          }
-        } catch (error) {
-          Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Item is out of stock" });
-        }
+        navigate("/paymentinfo", { state: { selectedAddressId, buyNowItem, isBuyNow: true } });
       }
       return;
     }
     if (displayItems.length <= 0) { alert("Please add items in cart to continue."); return; }
+    // Cart: validate stock for both COD and Online
+    try {
+      const response = await api.post(`${APP_URL}/mpmart/validateInventory`, {}, { withCredentials: true });
+      if (response.data.status !== true) {
+        Swal.fire({ icon: "error", title: "Stock Issue", text: response.data?.message || "Some items are out of stock" });
+        return;
+      }
+    } catch (error) {
+      Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Some items are out of stock" });
+      return;
+    }
     if (paymentMode === "COD") {
       createOrderOnCOD();
     } else {
-      try {
-        const response = await api.post(`${APP_URL}/mpmart/validateInventory`, {}, { withCredentials: true });
-        if (response.data.status === true) navigate("/paymentinfo", { state: { selectedAddressId } });
-      } catch (error) {
-        Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Some items are out of stock" });
-      }
+      navigate("/paymentinfo", { state: { selectedAddressId } });
     }
   };
 
@@ -437,11 +456,11 @@ function Cart() {
               <div className="cart-header-icon-wrap">
                 <FaShoppingCart className="cart-header-icon" />
               </div>
-              <h1 className="cart-header-title">Your Shopping Cart</h1>
+              <h1 className="cart-header-title">{t("ui.yourCart")}</h1>
             </div>
             {displayItems.length > 0 && (
               <span className="cart-item-count-badge">
-                {displayItems.length} {displayItems.length === 1 ? "Item" : "Items"}
+                {displayItems.length} {displayItems.length === 1 ? t("ui.item") : t("ui.items")}
               </span>
             )}
           </div>
@@ -463,7 +482,7 @@ function Cart() {
               {displayItems.length === 0 ? (
                 <div className="cart-empty-state">
                   <FaShoppingCart className="cart-empty-icon" />
-                  <p className="cart-empty-text">Your cart is empty.</p>
+                  <p className="cart-empty-text">{t("ui.cartEmpty")}</p>
                   <button className="cart-continue-btn" onClick={() => navigate("/")}>
                     <FaArrowLeft className="me-2" /> Start Shopping
                   </button>
@@ -474,7 +493,7 @@ function Cart() {
                   <div className="cart-table-header">
                     <span className="cart-th cart-th-product">Product</span>
                     <span className="cart-th cart-th-price">Price</span>
-                    <span className="cart-th cart-th-qty">Quantity</span>
+                    <span className="cart-th cart-th-qty">{t("ui.quantity")}</span>
                     <span className="cart-th cart-th-total">Total</span>
                     <span className="cart-th cart-th-action">Action</span>
                   </div>
@@ -506,7 +525,7 @@ function Cart() {
                           <span className="cart-price-val">₹{parsePrice(item.price).toFixed(2)}</span>
                         </div>
                         {/* Quantity cell */}
-                        <div className="cart-cell cart-cell-qty" data-label="Quantity">
+                        <div className="cart-cell cart-cell-qty" data-label={t("ui.quantity")}>
                           <div className="cart-qty-selector">
                             <button
                               className="cart-qty-btn"
@@ -546,7 +565,7 @@ function Cart() {
                   {/* Footer Actions */}
                   <div className="cart-table-footer">
                     <button className="cart-continue-btn" onClick={() => navigate("/")}>
-                      <FaArrowLeft className="me-2" /> Continue Shopping
+                      <FaArrowLeft className="me-2" /> {t("ui.continueShopping")}
                     </button>
                   </div>
                 </>
@@ -570,7 +589,7 @@ function Cart() {
                   <div className="cart-address-empty-icon-wrap">
                     <FaUserAlt className="cart-address-empty-icon" />
                   </div>
-                  <p className="cart-address-empty-text">No address found. Please add a new address.</p>
+                  <p className="cart-address-empty-text">{t("ui.noAddress")}</p>
                 </div>
               ) : (
                 <div className="cart-address-list">
@@ -631,13 +650,14 @@ function Cart() {
                 <span className="cart-summary-value">₹{subtotal.toFixed(2)}</span>
               </div>
 
-              {/* Discount */}
+              {/* Discount — TODO(#10): coupon hidden, see applyCoupon above
               {discount > 0 && (
                 <div className="cart-summary-row cart-summary-discount">
                   <span className="cart-summary-label">Discount ({discount}%)</span>
                   <span className="cart-summary-value cart-discount-val">-₹{discountAmount.toFixed(2)}</span>
                 </div>
               )}
+              */}
 
               {/* Shipping */}
               <div className="cart-summary-row">
@@ -705,7 +725,7 @@ function Cart() {
                 ) : (
                   <>
                     <FaLock className="me-2" />
-                    {paymentMode === "COD" ? "Place Order (COD)" : "Proceed To Checkout"}
+                    {paymentMode === "COD" ? t("ui.placeOrderCod") : t("ui.proceedCheckout")}
                   </>
                 )}
               </button>

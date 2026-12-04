@@ -7,6 +7,7 @@ import { fetchItemCancellationId } from "../services/orderCancellationService";
 import api from "../services/api";
 import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
+import { useTranslation } from "react-i18next";
 import { fetchBranchesByIfsc, fetchCustomerBankDetails, fetchWcdBanks, saveCustomerBankDetails, setDefaultCustomerBankDetails } from "../services/customerBankDetailsService";
 
 const BASE_URL = process.env.REACT_APP_API_URL;
@@ -31,18 +32,69 @@ const getStatusCfg = (status) => {
 };
 
 const StatusBadge = ({ status }) => {
+  const { t } = useTranslation();
+  const key = (status || "").toLowerCase().replace(/\s+/g, "_");
   const cfg = getStatusCfg(status);
+  const label = STATUS_CONFIG[key] ? t(`ui.status.${key}`) : (status || t("ui.status.unknown"));
   return (
     <span style={{ display:"inline-flex", alignItems:"center", gap:5, background:cfg.bg, color:cfg.color,
       border:`1px solid ${cfg.border}`, borderRadius:20, padding:"4px 12px",
       fontSize:12, fontWeight:700, letterSpacing:0.3, whiteSpace:"nowrap" }}>
       <span style={{ width:7, height:7, borderRadius:"50%", background:cfg.color, flexShrink:0 }} />
-      {cfg.label}
+      {label}
     </span>
   );
 };
 
+/** Shared API → UI row mapper (initial load + post-cancel refresh). */
+const mapOrdersToUi = (arr) => {
+  const list = Array.isArray(arr) ? arr : [];
+  const ou = JSON.parse(localStorage.getItem("user") || "{}");
+  const ui = list.flatMap((o) => (o.items || []).map((item) => {
+    let img = (item.image || "").replace(/^\/+/, "");
+    if (img.startsWith("images/")) img = img.substring("images/".length);
+    const finalImg = img ? `${API_URL}/${img}` : `${IMAGE_URL}/images/AAJEEVIKALOGO.png`;
+    const statusRaw =
+      item.itemStatus?.statusName ||
+      item.statusName ||
+      (item.cancelled ? "cancelled" : o.orderStatusName);
+    const status =
+      (statusRaw || "").toLowerCase() === "cancelled" || item.cancelled
+        ? "cancelled"
+        : statusRaw;
+    return {
+      id: o.orderId,
+      uniqueKey: `${o.orderId}-${item.orderItemId}`,
+      orderNumber: o.orderNumber,
+      inventoryId: item.inventoryId,
+      itemId: item.orderItemId,
+      productId: item.productId,
+      productName: item.productName,
+      quantity: item.quantity,
+      listingPrice: item.unitPrice,
+      sellingPrice: item.totalPrice,
+      total: o.totalAmount,
+      image: finalImg,
+      date: o.orderDate ? o.orderDate.split("T")[0] : "",
+      status,
+      address: "Default Address",
+      customer: "Customer -" + (ou.username || ""),
+      phone: "0000000000",
+      totalFees: 0,
+      payment:
+        o.paymentMethodId == 1
+          ? "Cash on Delivery"
+          : o.paymentMethodId == 2
+            ? "Online Payment"
+            : "Unknown",
+    };
+  }));
+  ui.sort((a, b) => new Date(b.date) - new Date(a.date));
+  return ui;
+};
+
 const OrderHistory = () => {
+  const { t } = useTranslation();
   const location = useLocation();
    const navigate = useNavigate();
   const { user } = useAuth();
@@ -360,25 +412,7 @@ useEffect(() => {
   useEffect(() => {
     const userId = user?.userId; if (!userId) return;
     fetchUserOrders(userId).then((data) => {
-      const arr = Array.isArray(data) ? data : [];
-      const ui = arr.flatMap((o) => o.items?.map((item) => {
-        let img = (item.image||"").replace(/^\/+/,"");
-        if (img.startsWith("images/")) img = img.substring("images/".length);
-        const finalImg = img ? `${API_URL}/${img}` : `${IMAGE_URL}/images/AAJEEVIKALOGO.png`;
-        const ou = JSON.parse(localStorage.getItem("user")||"{}");
-        return {
-          id:o.orderId, uniqueKey:`${o.orderId}-${item.orderItemId}`, orderNumber:o.orderNumber,
-          inventoryId:item.inventoryId, itemId:item.orderItemId, productId:item.productId,
-          productName:item.productName, quantity:item.quantity,
-          listingPrice:item.unitPrice, sellingPrice:item.totalPrice, total:o.totalAmount,
-          image:finalImg, date:o.orderDate?o.orderDate.split("T")[0]:"",
-          status:item.itemStatus?.statusName||item.statusName||(item.cancelled?"cancelled":o.orderStatusName),
-          address:"Default Address", customer:"Customer -"+(ou.username||""), phone:"0000000000", totalFees:0,
-          payment:o.paymentMethodId==1?"Cash on Delivery":o.paymentMethodId==2?"Online Payment":"Unknown",
-        };
-      }));
-      ui.sort((a,b)=>new Date(b.date)-new Date(a.date));
-      setOrders(ui);
+      setOrders(mapOrdersToUi(data));
     }).catch((e)=>console.error(e));
   }, [user]);
 
@@ -450,14 +484,7 @@ useEffect(() => {
 
   const refreshOrders=async(userId)=>{
     const updated=await fetchUserOrders(userId);
-    setOrders(updated.flatMap(o=>o.items.map(item=>({
-      id:o.orderId, uniqueKey:`${o.orderId}-${item.orderItemId}`, orderNumber:o.orderNumber,
-      itemId:item.orderItemId, productName:item.productName, quantity:item.quantity,
-      sellingPrice:item.totalPrice, total:item.totalPrice,
-      image:`${API_URL}/images/${item.image||""}`,
-      status:item.itemStatus?.statusName?.toLowerCase()==="cancelled"?"cancelled":item.statusName?.toLowerCase()==="cancelled"?"cancelled":item.itemStatus?.statusName||item.statusName||(item.cancelled?"cancelled":"On the way"),
-      date:o.orderDate?.split("T")[0],
-    }))));
+    setOrders(mapOrdersToUi(updated));
   };
 
   const swalCancelHtml=(reasons)=>`<select id="reasonSelect" class="swal2-select"><option value="">Select Reason</option>${reasons.map(r=>`<option value="${r.reasonId}" data-isother="${r.isOther}">${r.reasonText}</option>`).join("")}</select><textarea id="otherReason" class="swal2-textarea" placeholder="Enter other reason" style="display:none;"></textarea>`;
@@ -468,34 +495,43 @@ useEffect(() => {
     const uid=user?.userId; if(!uid) return alert("User not logged in");
     const {value:fv}=await Swal.fire({title:"Cancel Entire Order",html:swalCancelHtml(cancellationReasons),showCancelButton:true,confirmButtonText:"Confirm",preConfirm:swalPreconfirm,didOpen:swalDidOpen});
     if(!fv) return;
-    try{ await api.post(`${BASE_URL}/api/cancellation/full`,{orderId:item.id,cancelledBy:String(uid),reasonId:fv.reasonId,otherReason:fv.otherReason}); Swal.fire("Success","Order cancelled","success"); await refreshOrders(uid); setSelectedOrder(null); setOrders(p=>p.map(o=>o.id===item.id?{...o,status:"cancelled"}:o)); }catch(e){console.error(e);Swal.fire("Error","Cancellation failed","error");}
+    try{ await api.post(`${BASE_URL}/api/cancellation/full`,{orderId:item.id,cancelledBy:String(uid),reasonId:fv.reasonId,otherReason:fv.otherReason}); Swal.fire("Success","Order cancelled","success"); await refreshOrders(uid); setSelectedOrder(null); }catch(e){console.error(e);Swal.fire("Error","Cancellation failed","error");}
   };
   const handleCancelOrderItem=async(item)=>{
     const uid=user?.userId; if(!uid) return alert("User not logged in");
     const {value:fv}=await Swal.fire({title:"Cancel Item",html:swalCancelHtml(cancellationReasons),showCancelButton:true,confirmButtonText:"Confirm",preConfirm:swalPreconfirm,didOpen:swalDidOpen});
     if(!fv) return;
-    try{ await api.post(`${BASE_URL}/api/cancellation/partial`,{orderId:item.id,cancelledBy:String(uid),items:[{orderItemId:item.itemId,qty:item.quantity,inventoryId:item.inventoryId,reasonId:fv.reasonId,otherReason:fv.otherReason}]}); Swal.fire("Success","Item cancelled","success"); await refreshOrders(uid); setSelectedOrder(null); setOrders(p=>p.map(o=>o.itemId===item.itemId?{...o,status:"cancelled"}:o)); }catch(e){console.error(e);Swal.fire("Error","Cancellation failed","error");}
+    try{ await api.post(`${BASE_URL}/api/cancellation/partial`,{orderId:item.id,cancelledBy:String(uid),items:[{orderItemId:item.itemId,qty:item.quantity,inventoryId:item.inventoryId,reasonId:fv.reasonId,otherReason:fv.otherReason}]}); Swal.fire("Success","Item cancelled","success"); await refreshOrders(uid); setSelectedOrder(null); }catch(e){console.error(e);Swal.fire("Error","Cancellation failed","error");}
   };
   const handleReturnRequest=async(item)=>{
     const uid=user?.userId; if(!uid) return alert("User not logged in");
     const {value:fv}=await Swal.fire({title:"Return Item",html:swalCancelHtml(returnReasons),showCancelButton:true,confirmButtonText:"Submit",preConfirm:swalPreconfirm,didOpen:swalDidOpen});
     if(!fv) return;
-    try{ await api.post(`${BASE_URL}/api/returns/request`,{orderId:item.id,orderItemId:item.itemId,returnedBy:String(uid),reasonId:fv.reasonId,otherReason:fv.otherReason}); Swal.fire("Success","Return request submitted","success"); }catch(e){console.error(e);Swal.fire("success");}
+    // TODO(#17): Return service is not live in the system yet — reason select
+    // ke baad submit par koi API call nahi, sirf not-available message.
+    // try{ await api.post(`${BASE_URL}/api/returns/request`,{orderId:item.id,orderItemId:item.itemId,returnedBy:String(uid),reasonId:fv.reasonId,otherReason:fv.otherReason}); Swal.fire("Success","Return request submitted","success"); }catch(e){console.error(e);Swal.fire("success");}
+    Swal.fire({title:"Not Available",text:"Return service is currently not available",icon:"info",confirmButtonColor:"#ff4081"});
   };
   const handleRequestRefund=async(oi)=>{
-    let refId=0;
-    if(oi.status==="cancelled"){try{const id=await fetchItemCancellationId(oi.id,oi.itemId);if(id)refId=id;}catch(e){console.error(e);}}
-    setRefundForm({orderId:oi.id,referenceId:refId,refundSource:"cancel",refundMethod:"source_payment",refundAmount:oi.total,transactionReference:""});
+    // TODO(#17): Refund service not live — modal khulne par bhi reference-id
+    // wali API call band (submit to waise bhi API nahi bhejta).
+    // let refId=0;
+    // if(oi.status==="cancelled"){try{const id=await fetchItemCancellationId(oi.id,oi.itemId);if(id)refId=id;}catch(e){console.error(e);}}
+    setRefundForm({orderId:oi.id,referenceId:0,refundSource:"cancel",refundMethod:"source_payment",refundAmount:oi.total,transactionReference:""});
     setShowRefundModal(true);
   };
   const submitRefund=async()=>{
-    try{
-      const r=await api.post(`${BASE_URL}/api/refunds/initiate`,refundForm);
-      if(r.data.status==false&&r.data.message==="Refund already initiated for this order"){alert("Refund already submitted");return;}
-      const ok=await Swal.fire({title:"Confirm",text:"Submit this refund?",icon:"question",showCancelButton:true,confirmButtonText:"Yes",cancelButtonText:"Cancel",confirmButtonColor:"#ff4081",cancelButtonColor:"#7f7e7e"});
-      if(!ok.isConfirmed) return;
-      alert("Refund request submitted!"); setShowRefundModal(false); await refreshOrders(user.userId);
-    }catch(e){console.error(e);alert("Refund failed.");}
+    // TODO(#17): Refund service is not live in the system yet — submit par
+    // koi API call nahi, sirf not-available message.
+    // try{
+    //   const r=await api.post(`${BASE_URL}/api/refunds/initiate`,refundForm);
+    //   if(r.data.status==false&&r.data.message==="Refund already initiated for this order"){alert("Refund already submitted");return;}
+    //   const ok=await Swal.fire({title:"Confirm",text:"Submit this refund?",icon:"question",showCancelButton:true,confirmButtonText:"Yes",cancelButtonText:"Cancel",confirmButtonColor:"#ff4081",cancelButtonColor:"#7f7e7e"});
+    //   if(!ok.isConfirmed) return;
+    //   alert("Refund request submitted!"); setShowRefundModal(false); await refreshOrders(user.userId);
+    // }catch(e){console.error(e);alert("Refund failed.");}
+    setShowRefundModal(false);
+    Swal.fire({title:"Not Available",text:"Refund service is currently not available",icon:"info",confirmButtonColor:"#ff4081"});
   };
   const submitReview=async()=>{
     if(!rating||!review){alert("Please add rating and review");return;}
@@ -547,7 +583,7 @@ useEffect(() => {
           <main className="oh-main">
             <div className="oh-page-header">
               <div>
-                <h1 className="oh-page-title"><FaShoppingBag className="me-2"/>My Orders</h1>
+                <h1 className="oh-page-title"><FaShoppingBag className="me-2"/>{t("ui.myOrders")}</h1>
                 <p className="oh-page-sub">{groupedOrders.length} order{groupedOrders.length!==1?"s":""} found</p>
               </div>
               <button className="oh-mobile-filter-btn" onClick={()=>setShowMobileFilter(true)}>
@@ -566,7 +602,7 @@ useEffect(() => {
               </div>
             )}
             {groupedOrders.length===0 ? (
-              <div className="oh-empty"><FaBoxOpen size={48} className="oh-empty-icon"/><h5>No orders found</h5><p>Try changing your filters or search keywords</p></div>
+              <div className="oh-empty"><FaBoxOpen size={48} className="oh-empty-icon"/><h5>{t("ui.noOrders")}</h5><p>{t("ui.noOrdersHint")}</p></div>
             ) : (
               <div className="oh-order-list">
                 {groupedOrders.map(({ orderNumber, representative: rep, subOrders }) => {
@@ -628,7 +664,7 @@ useEffect(() => {
                               className="oh-view-btn"
                               onClick={e => { e.stopPropagation(); setSelectedOrder(rep); }}
                             >
-                              View Details →
+                              {t("ui.viewDetails")} →
                             </button>
                           )}
                           {/* <button
@@ -685,7 +721,7 @@ useEffect(() => {
                                     className="oh-view-btn"
                                     onClick={e => { e.stopPropagation(); setSelectedOrder(order); }}
                                   >
-                                    View Details →
+                                    {t("ui.viewDetails")} →
                                   </button>
                                 </div>
                               </div>
@@ -705,9 +741,9 @@ useEffect(() => {
         /* ─── DETAIL VIEW ─── */
         <div className="oh-detail-page">
           <div className="oh-detail-topbar">
-            <button className="oh-back-btn" onClick={handleBack}>← Back to Orders</button>
+            <button className="oh-back-btn" onClick={handleBack}>← {t("ui.backToOrders")}</button>
             <div className="oh-detail-breadcrumb">
-              <span>My Orders</span><span className="oh-bc-sep">›</span>
+              <span>{t("ui.myOrders")}</span><span className="oh-bc-sep">›</span>
               <span className="oh-bc-current">{selectedOrder.orderNumber}</span>
             </div>
           </div>
@@ -749,10 +785,10 @@ useEffect(() => {
                 <h6 className="oh-card-title">Actions</h6>
                 <div className="oh-action-btns">
                   {selectedOrder.status!=="cancelled"&&selectedOrder.status!=="payment_failed"&&selectedOrder.status!=="delivered"&&selectedOrder.status!=="pending"&&itemCount>1&&(
-                    <button className="oh-action-btn oh-action-btn--danger" onClick={()=>handleCancelOrderItem(selectedOrder)}>Cancel This Item</button>
+                    <button className="oh-action-btn oh-action-btn--danger" onClick={()=>handleCancelOrderItem(selectedOrder)}>{t("ui.cancelItem")}</button>
                   )}
                   {!isEntireOrderCancelled&&!hasDeliveredItem&&selectedOrder.status!=="cancelled"&&selectedOrder.status!=="payment_failed"&&selectedOrder.status!=="pending"&&(
-                    <button className="oh-action-btn oh-action-btn--outline-danger" onClick={()=>handleFullOrderCancel(selectedOrder)}>Cancel Entire Order</button>
+                    <button className="oh-action-btn oh-action-btn--outline-danger" onClick={()=>handleFullOrderCancel(selectedOrder)}>{t("ui.cancelOrder")}</button>
                   )}
 
                   <button
@@ -767,9 +803,9 @@ useEffect(() => {
                   </button>
 
                   {selectedOrder.status==="delivered"&&(
-                    <button className="oh-action-btn oh-action-btn--warning" onClick={()=>handleReturnRequest(selectedOrder)}>Return Item</button>
+                    <button className="oh-action-btn oh-action-btn--warning" onClick={()=>handleReturnRequest(selectedOrder)}>{t("ui.returnItem")}</button>
                   )}
-                  <button className="oh-action-btn oh-action-btn--outline-dark">💬 Chat with Support</button>
+                  <button className="oh-action-btn oh-action-btn--outline-dark" onClick={() => navigate("/contactus")}>💬 {t("ui.chatSupport")}</button>
                 </div>
               </div>
             </div>
@@ -818,7 +854,7 @@ useEffect(() => {
                 </div>
                 {selectedOrder.status!=="payment_failed"&&selectedOrder.status!=="pending"&&(
                   <button className="oh-invoice-btn" onClick={()=>setInvoiceOrder(selectedOrder)}>
-                    <FaFileInvoice className="me-2"/> Download Invoice
+                    <FaFileInvoice className="me-2"/> {t("ui.downloadInvoice")}
                   </button>
                 )}
                 {String(selectedOrder.status||"").toLowerCase()==="cancelled"&&selectedOrder.payment==="Online Payment"&&(

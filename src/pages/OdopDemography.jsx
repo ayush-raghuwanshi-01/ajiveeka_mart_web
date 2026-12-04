@@ -1,5 +1,6 @@
 import React, { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
+import { useTranslation } from "react-i18next";
 
 const imageBase = process.env.REACT_APP_IMAGE_BASE_URL;
 
@@ -19,6 +20,10 @@ const OdopDemography = () => {
 
   const BASE_URL = process.env.REACT_APP_API_URL;
   const navigate = useNavigate();
+  const { t, i18n } = useTranslation();
+  const hindi = i18n.language?.startsWith("hi");
+  const districtLabel = (row) =>
+    (hindi && row?.demographyNameHi) || row?.demographyNameEng || "";
 
   useEffect(() => {
     fetchData();
@@ -54,7 +59,7 @@ const OdopDemography = () => {
   /* SEARCH */
   const filteredData = useMemo(() => {
     return data.filter((d) =>
-      (d.demographyNameEng + d.odopClusterDpiit + d.odopClusterMofpi)
+      (d.demographyNameEng + (d.demographyNameHi || "") + d.odopClusterDpiit + d.odopClusterMofpi)
         ?.toLowerCase()
         .includes(search.toLowerCase())
     );
@@ -98,25 +103,25 @@ const OdopDemography = () => {
             <span className="odop-hero-badge-icon">🏆</span>
             <span>One District, One Product</span>
           </div> */}
-          <h1 className="odop-hero-title">ONE DISTRICT ONE PRODUCT</h1>
+          <h1 className="odop-hero-title">{t("ui.odop.title")}</h1>
           <p className="odop-hero-subtitle">
-            Explore unique, locally crafted products that showcase the heritage, skills, and identity of every district in Madhya Pradesh.
+            {t("ui.odop.subtitle")}
           </p>
           {/* Stats row */}
           <div className="odop-hero-stats">
             <div className="odop-hero-stat">
               <span className="odop-hero-stat-num">{data.length}</span>
-              <span className="odop-hero-stat-label">Districts</span>
+              <span className="odop-hero-stat-label">{t("ui.odop.districts")}</span>
             </div>
             <div className="odop-hero-stat-divider" />
             <div className="odop-hero-stat">
               <span className="odop-hero-stat-num">52</span>
-              <span className="odop-hero-stat-label">Products</span>
+              <span className="odop-hero-stat-label">{t("ui.odop.products")}</span>
             </div>
             <div className="odop-hero-stat-divider" />
             <div className="odop-hero-stat">
               <span className="odop-hero-stat-num">100+</span>
-              <span className="odop-hero-stat-label">Artisans</span>
+              <span className="odop-hero-stat-label">{t("ui.odop.artisans")}</span>
             </div>
           </div>
         </div>
@@ -130,7 +135,7 @@ const OdopDemography = () => {
             <input
               type="search"
               className="odop-search-input"
-              placeholder="Search district or cluster..."
+              placeholder={t("ui.odop.searchDistrict")}
               onChange={(e) => {
                 setSearch(e.target.value);
                 setCurrentPage(1);
@@ -138,17 +143,17 @@ const OdopDemography = () => {
             />
             {search && (
               <span className="odop-search-results-badge">
-                {filteredData.length} found
+                {t("ui.odop.found", { count: filteredData.length })}
               </span>
             )}
           </div>
           <button
             className={`odop-sort-btn ${sortOrder === "desc" ? "odop-sort-btn--desc" : ""}`}
             onClick={toggleDistrictSort}
-            title="Toggle sort order"
+            title={t("ui.odop.sortOrder")}
           >
             <span className="odop-sort-icon">⇅</span>
-            <span>District</span>
+            <span>{t("ui.odop.district")}</span>
             <span className="odop-sort-arrow">{sortOrder === "asc" ? "↑" : "↓"}</span>
           </button>
         </div>
@@ -159,13 +164,13 @@ const OdopDemography = () => {
         {loading ? (
           <div className="odop-loading">
             <div className="odop-spinner" />
-            <p>Loading districts...</p>
+            <p>{t("ui.odop.loadingDistricts")}</p>
           </div>
         ) : pageData.length === 0 ? (
           <div className="odop-empty">
             <span className="odop-empty-icon">🗺️</span>
-            <h4>No districts found</h4>
-            <p>Try adjusting your search query.</p>
+            <h4>{t("ui.odop.noDistricts")}</h4>
+            <p>{t("ui.odop.trySearch")}</p>
           </div>
         ) : (
           <div className="odop-grid">
@@ -175,7 +180,7 @@ const OdopDemography = () => {
                 getImages(row, "Mofpi")[0] ||
                 getRandomFallback();
 
-              const districtName = row.demographyNameEng || "";
+              const districtName = districtLabel(row);
               const clusterName = row.odopClusterDpiit || row.odopClusterMofpi || "";
 
               return (
@@ -210,7 +215,7 @@ const OdopDemography = () => {
                       <p className="odop-card-cluster">{clusterName}</p>
                     )}
                     <div className="odop-card-cta">
-                      <span>View Details</span>
+                      <span>{t("ui.viewDetails")}</span>
                       <span className="odop-card-cta-arrow">→</span>
                     </div>
                   </div>
@@ -224,13 +229,12 @@ const OdopDemography = () => {
         {sortedData.length > 0 && (
           <div className="odop-pagination-wrapper">
             <p className="odop-pagination-info">
-              Showing{" "}
-              <strong>
-                {pageSize === "ALL"
+              {t("ui.odop.showingDistricts", {
+                shown: pageSize === "ALL"
                   ? sortedData.length
-                  : Math.min(currentPage * DEFAULT_PAGE_SIZE, sortedData.length)}
-              </strong>{" "}
-              of <strong>{sortedData.length}</strong> districts
+                  : Math.min(currentPage * DEFAULT_PAGE_SIZE, sortedData.length),
+                total: sortedData.length,
+              })}
             </p>
             <nav aria-label="ODOP pagination">
               <ul className="odop-pagination">
@@ -273,7 +277,7 @@ const OdopDemography = () => {
                       setCurrentPage(1);
                     }}
                   >
-                    All
+                    {t("ui.odop.all")}
                   </button>
                 </li>
 

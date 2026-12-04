@@ -37,6 +37,7 @@ import { useParams, useNavigate, Link } from "react-router-dom";
 import Swal from "sweetalert2";
 
 import { addToCart, clearCart } from "../store/cartSlice";
+import { useWishlist } from "../context/WishlistContext";
 
 import { useTranslation } from "react-i18next";
 
@@ -78,7 +79,7 @@ function ProductDetails() {
   const [selectedImage, setSelectedImage] = useState("");
   const [selectedImageIndex, setSelectedImageIndex] = useState(0);
   const [activeTab, setActiveTab] = useState("description");
-  const [wishlist, setWishlist] = useState(false);
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const dispatch = useDispatch();
   const [reviews, setReviews] = useState(STATIC_REVIEWS);
   const [avgRating, setAvgRating] = useState(0);
@@ -87,20 +88,21 @@ function ProductDetails() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    if (product?.productMasterId) {
+    if (product?.inventoryId) {
       fetchReviews();
     }
-  }, [product?.productMasterId]);
+  }, [product?.inventoryId]);
 
   const fetchReviews = async () => {
     try {
+      // Storefront reviews are inventory-based, not productMaster aggregate
       const res = await axios.get(
-        `${API_BASE_URL}/feedback/product/review/${product.productMasterId}`
+        `${API_BASE_URL}/feedback/inventory/review/${product.inventoryId}`
       );
       const { avgRating, totalReviews, reviews } = res.data || {};
       const normalizedReviews = (reviews || []).map((r) => ({
         id: r.id,
-        userName: r.userName || "Verified Buyer",
+        userName: r.userName || t("ui.verifiedBuyer"),
         rating: r.rating || 0,
         review: r.description || "",
         images: r.images1 || [],
@@ -317,7 +319,7 @@ function ProductDetails() {
     { key: "description", label: t("common.description") || "Description", icon: <FaListUl /> },
     { key: "specs", label: t("common.specifications") || "Specifications", icon: <FaThList /> },
     { key: "reviews", label: `${t("common.review") || "Reviews"} (${product.totalReviews || reviews.length})`, icon: <FaStarSolid /> },
-    { key: "shipping", label: "Shipping & Returns", icon: <FaTruck /> },
+    { key: "shipping", label: t("ui.shippingReturns"), icon: <FaTruck /> },
   ];
 
   return (
@@ -351,10 +353,10 @@ function ProductDetails() {
                 )}
                 <button
                   className="pd-wishlist-btn"
-                  onClick={() => setWishlist(!wishlist)}
-                  aria-label="Wishlist"
+                  onClick={() => toggleWishlist(product.inventoryId)}
+                  aria-label={t("ui.wishlist")}
                 >
-                  <FaHeart color={wishlist ? "#e91e63" : "#ccc"} size={18} />
+                  <FaHeart color={isWishlisted(product.inventoryId) ? "#e91e63" : "#ccc"} size={18} />
                 </button>
 
                 {product.images.length > 1 && (
@@ -418,7 +420,7 @@ function ProductDetails() {
               <div className="pd-rating-row">
                 <div className="pd-stars">{renderStars(product.rating || 0)}</div>
                 <span className="pd-rating-val">{(product.rating || 0).toFixed(1)}</span>
-                <span className="pd-rating-count">({product.totalReviews || 0} reviews)</span>
+                <span className="pd-rating-count">({t("ui.reviews", { count: product.totalReviews || 0 })})</span>
                 <span className="pd-rating-divider">|</span>
                 <span className="pd-sku-text">SKU: {product.inventoryId}</span>
               </div>
@@ -590,7 +592,7 @@ function ProductDetails() {
                     <div className="pd-review-stars-wrap">
                       {renderStars(parseFloat(avgRating) || product.rating || 0)}
                     </div>
-                    <span className="pd-review-count-text">{product.totalReviews || reviews.length} reviews</span>
+                    <span className="pd-review-count-text">{t("ui.reviews", { count: product.totalReviews || reviews.length })}</span>
                   </div>
                 </div>
 
@@ -609,7 +611,7 @@ function ProductDetails() {
                           {(review.userName || "V")[0].toUpperCase()}
                         </div>
                         <div className="pd-reviewer-info">
-                          <strong className="pd-reviewer-name">{review.userName || "Verified Buyer"}</strong>
+                          <strong className="pd-reviewer-name">{review.userName || t("ui.verifiedBuyer")}</strong>
                           <div className="pd-review-stars">{renderStars(review.rating)}</div>
                         </div>
                         <span className="pd-review-date ms-auto">

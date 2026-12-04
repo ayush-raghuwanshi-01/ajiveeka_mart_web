@@ -1,16 +1,18 @@
 import React from "react";
 import { Container, Row, Col, Button, Card } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 
 const IMAGE_BASE_URL = process.env.REACT_APP_IMAGE_BASE_URL || "";
 const cmImage=`${IMAGE_BASE_URL}/images/mohan-yadav.png`
 const AboutUs = () => {
+  const { t } = useTranslation();
   return (
     <div className="about-section">
       <Container>
         {/* ABOUT CONTENT */}
         <Row className="align-items-center">
           <Col md={7}>
-          <h2 className="about-title">ABOUT US</h2>
+          <h2 className="about-title">{t("ui.aboutTitle")}</h2>
 
 <p className="about-text">
  Under the Jeevan Shakti Yojana launched by the Honorable Chief Minister, women in the urban

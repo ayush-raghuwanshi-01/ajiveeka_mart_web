@@ -3,6 +3,7 @@ import ReactDOM from "react-dom";
 import { MapContainer, GeoJSON } from "react-leaflet";
 import "leaflet/dist/leaflet.css";
 import { Modal } from "react-bootstrap";
+import { useTranslation } from "react-i18next";
 
 // FIXED MAP COLORS
 const FIXED_PALETTE = [
@@ -35,6 +36,8 @@ export default function MPOdopMap() {
   const [lightboxIndex, setLightboxIndex] = useState(null); // index into allImages[]
   const [allImages, setAllImages]     = useState([]);       // flat array for navigation
   const geoJsonRef = useRef(null);
+  const { t, i18n } = useTranslation();
+  const hindi = i18n.language?.startsWith("hi");
 
   useEffect(() => {
     async function loadData() {
@@ -46,7 +49,8 @@ export default function MPOdopMap() {
         const updated = mpData.features.map((f) => {
           const name = f.properties?.dist_nm_e?.trim();
           const match = apiData.find(d => d.demographyNameEng?.trim() === name);
-          f.properties.odop_product  = match?.odopClusterDpiit || "Coming Soon";
+          f.properties.odop_product  = match?.odopClusterDpiit || "";
+          f.properties.dist_nm_h     = match?.demographyNameHi || "";
           f.properties.fixed_color   = FIXED_PALETTE[colorIndex];
           colorIndex = (colorIndex + 1) % FIXED_PALETTE.length;
           return f;
@@ -84,7 +88,7 @@ export default function MPOdopMap() {
         setAllImages(imgs);
       }
     } catch (err) {
-      alert("⚠ Failed loading district details.");
+      alert(t("ui.odop.loadFailed"));
     }
   }
 
@@ -105,8 +109,11 @@ export default function MPOdopMap() {
   }
 
   function onEachFeature(feature, layer) {
-    const name    = feature.properties?.dist_nm_e;
-    const product = feature.properties?.odop_product || "Coming Soon";
+    const englishName = feature.properties?.dist_nm_e;
+    const name = hindi
+      ? (feature.properties?.dist_nm_h || englishName)
+      : englishName;
+    const product = feature.properties?.odop_product || t("ui.odop.comingSoon");
 
     layer.bindTooltip(name, {
       permanent: true,
@@ -118,7 +125,7 @@ export default function MPOdopMap() {
     layer.bindPopup(`<b>${name}</b><br/>${product}`, { closeButton: false });
 
     layer.on({
-      click: () => openModal(name),
+      click: () => openModal(englishName),
       mouseover: (e) => {
         e.target.setStyle({ weight: 3, color: "#000", fillOpacity: 1 });
         e.target.openPopup();
@@ -200,6 +207,7 @@ export default function MPOdopMap() {
       >
         {geoData && (
           <GeoJSON
+            key={i18n.language}
             data={geoData}
             style={style}
             onEachFeature={onEachFeature}
@@ -226,10 +234,12 @@ export default function MPOdopMap() {
               </svg>
             </div>
             <h5 className="odop-modal-title">
-              {districtData?.demographyNameEng || "Loading..."}
+              {districtData
+                ? ((hindi && districtData.demographyNameHi) || districtData.demographyNameEng)
+                : t("ui.odop.loading")}
             </h5>
             {districtData && (
-              <span className="odop-modal-subtitle">Madhya Pradesh</span>
+              <span className="odop-modal-subtitle">{t("ui.odop.madhyaPradesh")}</span>
             )}
           </div>
           <button
@@ -246,14 +256,14 @@ export default function MPOdopMap() {
           {districtData ? (
             <>
               <ProductSection
-                label="Product 1"
+                label={t("ui.odop.product1")}
                 name={districtData.odopClusterDpiit}
                 desc={districtData.descriptionDpiit}
                 imgIndexStart={0}
               />
               <div className="odop-section-divider" />
               <ProductSection
-                label="Product 2"
+                label={t("ui.odop.product2")}
                 name={districtData.odopClusterMofpi}
                 desc={districtData.descriptionMofpi}
                 imgIndexStart={3}
@@ -262,7 +272,7 @@ export default function MPOdopMap() {
           ) : (
             <div className="odop-loading">
               <div className="odop-spinner" />
-              <span>Loading district data...</span>
+              <span>{t("ui.odop.loadingData")}</span>
             </div>
           )}
         </div>

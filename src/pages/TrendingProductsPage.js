@@ -26,16 +26,14 @@ function TrendingProductsPage() {
         params: {
           page: pageNo,
           size: size,
+          forStorefront: true,
         },
       });
 
       const apiProducts = response.data?.content || [];
 
-      const enabledProducts = apiProducts.filter(
-        (item) => item.isEnabled === "Active"
-      );
-
-      setProducts(enabledProducts);
+      // Use server page as-is so totalPages stays consistent (no post-filter short pages)
+      setProducts(apiProducts);
       setTotalPages(response.data?.totalPages || 0);
     } catch (error) {
       console.error("Error loading products:", error);
@@ -80,7 +78,11 @@ function TrendingProductsPage() {
                     productId={prod.productMasterId}
                     name={getName(prod)}
                     category={prod.categoryName}
-                    price={`₹${prod.sellingPrice}`}
+                    salePrice={prod.salePrice}
+                    mrpWithGst={prod.mrpWithGst}
+                    hasDiscount={prod.hasDiscount}
+                    discountPercent={prod.discountPercent}
+                    quantityAvailable={prod.quantityAvailable}
                     cgst={prod.cgst}
                     sgst={prod.sgst}
                     igst={prod.igst}
@@ -93,8 +95,8 @@ function TrendingProductsPage() {
                         ? `${API_URL}${prod.imagePath}`
                         : `${IMAGE_BASE_URL}/images/no-image-available.png`
                     }
-                    rating={prod.rating || "4.5"}
-                    reviews={prod.reviews || 32}
+                    rating={prod.avgRating ?? 0}
+                    reviews={prod.totalReviews ?? 0}
                   />
                 </Col>
               ))}
