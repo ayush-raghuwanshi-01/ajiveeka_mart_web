@@ -11,14 +11,21 @@ import { FaAngleRight } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "./Sidebar.css";
 import api from "../../../services/api";
+import { useAuth } from "../../../context/AuthContext";
+import { getAdminOrgDisplayName } from "../../../utils/adminBranding";
 
 const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
   const navigate = useNavigate();
-  const demography = JSON.parse(localStorage.getItem("demography") || "{}");
+  const { user: authUser, demography: authDemography } = useAuth();
+  const demography =
+    authDemography ||
+    JSON.parse(localStorage.getItem("demography") || "{}") ||
+    {};
   const demographyType = demography?.demographyTypeName;
   const MENUS = ["Inventory", "View Inventory", "View Warehouse", "MpMart MIS", "Purchase Requests", "Odop District Form", "Customer's List", "View All Receipt", "SHG Payment Details", "Sanction Orders"];
-  const user = JSON.parse(localStorage.getItem("user") || "{}");
+  const user = authUser || JSON.parse(localStorage.getItem("user") || "{}");
   const userRole = user?.role;
+  const orgDisplayName = getAdminOrgDisplayName(demography);
 
   const [openMenu, setOpenMenu] = useState(null);
   const [menus, setMenus] = useState([]);
@@ -90,7 +97,7 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
       {/* Sidebar */}
       <div className={`sidebar ${isSidebarOpen ? "open" : "closed"}`}>
         <div className="sidebar-header">
-          <h5 className="fw-bold text-center mb-0">Panel</h5>
+          <h5 className="fw-bold text-center mb-0">{orgDisplayName}</h5>
         </div>
 
         {loading ? (

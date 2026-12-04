@@ -91,6 +91,24 @@ export const verifyLogin2fa = async (username, otp) => {
   return data;
 };
 
+// Login with OTP: verify the code and issue a session. Does not change the password.
+export const loginWithOtp = async (mobile, userId, otp) => {
+  const res = await api.post('/api/auth/login-with-otp', { mobile, userId, otp });
+  const data = res.data;
+  const session = data?.data;
+
+  if (data?.status === true && session?.loginStep === "SUCCESS") {
+    const authHeader = res.headers['authorization'];
+    if (authHeader && authHeader.startsWith("Bearer ")) {
+      sessionStorage.setItem("authToken", authHeader.substring(7));
+    } else if (session.token) {
+      sessionStorage.setItem("authToken", session.token);
+    }
+  }
+
+  return data;
+};
+
 //  Resend 2FA OTP by username
 export const resendLogin2fa = async (username) => {
   const res = await api.post('/api/auth/resend-2fa', { username });

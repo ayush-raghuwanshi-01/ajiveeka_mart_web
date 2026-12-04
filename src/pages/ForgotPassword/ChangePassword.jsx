@@ -96,6 +96,12 @@ export default function ChangePassword() {
     e.preventDefault();
 
     //  PHASE 1: Validate password BEFORE sending OTP
+    if (!oldPassword.trim()) {
+      setMessage("Old Password cannot be blank!");
+      setVariant("danger");
+      return;
+    }
+
     if (!otpSent) {
 
       if (newPassword !== confirmPassword) {
@@ -246,13 +252,12 @@ export default function ChangePassword() {
               const strongPasswordRegex =
                 /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+=<>?/{ }[\]~]).{8,}$/;
 
-              // if (!oldPassword) {
-              //   setMessage("Old Password cannot be blank!");
-              //   setVariant("danger")
-              //   setErrors({ oldPassword: true });
-              //   return;
-
-              // }
+              if (!oldPassword.trim()) {
+                setMessage("Old Password cannot be blank!");
+                setVariant("danger");
+                setErrors({ oldPassword: true });
+                return;
+              }
               if (!newPassword) {
                 setMessage("New Password cannot be blank!");
                 setVariant("danger")
@@ -300,8 +305,6 @@ export default function ChangePassword() {
             }
           >
             <Row className="g-3">
-              {/*Old password field removed
-              
               <Col md={12} >
                 <Form.Group >
                   <Form.Label>Old Password <span style={{ color: "red" }}>*</span></Form.Label>
@@ -315,19 +318,21 @@ export default function ChangePassword() {
                         setOldPassword(e.target.value);
                         setErrors((p) => ({...p, oldPassword: false}));
                       }}
+                      autoComplete="current-password"
                       required
                     />
                     <Button
                       variant="link"
                       onClick={() => setShowOldPassword((prev) => !prev)}
                       tabIndex={-1}
+                      aria-label={showOldPassword ? "Hide old password" : "Show old password"}
                     >
                       {showOldPassword ? <FaEyeSlash /> : <FaEye />}
                     </Button>
 
                   </InputGroup>
                 </Form.Group>
-              </Col> */}
+              </Col>
 
 
               <Col md={12}>

@@ -1,17 +1,13 @@
-import { useState, useContext, useRef } from "react";
-import { Modal, Spinner } from "react-bootstrap";
+import { useState } from "react";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { AuthContext } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
-import { login } from "../../services/authService";
 import {
-  FaMobileAlt, FaKey, FaArrowRight, FaSignInAlt,
+  FaMobileAlt, FaKey, FaLock, FaEye, FaEyeSlash, FaArrowRight, FaSignInAlt,
   FaShoppingBag, FaHeart, FaLeaf,
   FaShieldAlt, FaStar, FaTruck, FaHeadset,
 } from "react-icons/fa";
 import api from "../../services/api";
-import { mergeGuestCartAfterLogin } from "../../services/cartService";
 import { useTranslation } from "react-i18next";
 import "../Login/Login.css";
 
@@ -34,15 +30,16 @@ const ForgotPasswordPage = () => {
   const [captcha, setCaptcha] = useState(generateCaptcha);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
-  const [showModal, setShowModal] = useState(false);
+  const [newPassword, setNewPassword] = useState("");
+  const [confirmPassword, setConfirmPassword] = useState("");
+  const [showNewPassword, setShowNewPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
 
   const [users, setUsers] = useState([]);
   const [selectedUser, setSelectedUser] = useState(null);
   const [userFetched, setUserFetched] = useState(false);
 
-  const { loginUser } = useContext(AuthContext);
   const navigate = useNavigate();
-  const redirectTimeoutRef = useRef(null);
 
   const validateMobile = (m) => /^\d{10}$/.test(m);
 
@@ -82,41 +79,35 @@ const ForgotPasswordPage = () => {
     finally { setLoading(false); }
   };
 
-  const handleVerifyOtp = async (e) => {
+  const handleSetPassword = async (e) => {
     e.preventDefault();
     setError(""); setMessage("");
+    if (!selectedUser) { toast.error("Please select a user"); return; }
     if (!otp || otp.length < 4) { toast.error("Enter a valid OTP."); return; }
+    if (!newPassword || !confirmPassword) { toast.error("Enter the new password."); return; }
+    if (newPassword !== confirmPassword) { toast.error("New password and confirm password do not match."); return; }
     try {
       setLoading(true);
-      // Forgot Password screen — tell backend to skip 2FA (forgotPassword: "true")
-      const res = await login(selectedUser.username, otp, true);
-      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
-        // App parity (ForgotPasswordController): merge guest cart before committing login
-        if (res.data?.token) sessionStorage.setItem("authToken", res.data.token);
-        const isMerge = await mergeGuestCartAfterLogin();
-        if (!isMerge) {
-          sessionStorage.removeItem("authToken");
-          setError("Cart sync failed. Please try again.");
-          toast.error("Cart sync failed. Please try again.");
-          return;
-        }
-        await loginUser(res.data);
-        setShowModal(true);
-        redirectTimeoutRef.current = setTimeout(() => {
-          setShowModal(false);
-          navigate("/change-password-otp");
-        }, 2000);
-      } else {
-        setError("OTP is invalid or login failed.");
+      const res = await api.post("/api/auth/forgot-password/reset", {
+        mobile,
+        userId: selectedUser.userId,
+        otp: otp.trim(),
+        newPassword,
+        confirmPassword,
+      });
+      if (res?.data?.status === true) {
+        toast.success(res.data.message || "Password updated successfully");
+        navigate("/login");
+        return;
       }
-    } catch (err) {
-      console.error("OTP Verify Error:", err);
-      const msg =
-        err.response?.data?.message ||
-        (err.message?.toLowerCase().includes("403")
-          ? "Access denied. Please contact administrator."
-          : "Invalid OTP. Please try again.");
+      const msg = res?.data?.message || "Unable to reset password";
       setError(msg);
+      toast.error(msg);
+    } catch (err) {
+      console.error("Forgot password reset error:", err);
+      const msg = err.response?.data?.message || "Unable to reset password. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally {
       setLoading(false);
     }
@@ -167,12 +158,12 @@ const ForgotPasswordPage = () => {
             <img src={`${IMAGE_URL}/images/aajeevika_logo_blue.png`} alt="Logo" className="lp-card-logo" onClick={() => navigate("/")} />
             <p className="lp-card-title">Aajeevika Mart</p>
             <p className="lp-card-subtitle">{t("ui.forgotTitle")}</p>
-            <p className="lp-card-hint">{t("ui.forgotHint")}</p>
+            <p className="lp-card-hint">{otpSent ? t("ui.forgotNewPasswordHint") : t("ui.forgotHint")}</p>
 
             {error && <div className="lp-alert lp-alert-danger">{error}</div>}
             {message && <div className="lp-alert lp-alert-success">{message}</div>}
 
-            <form onSubmit={handleVerifyOtp}>
+            <form onSubmit={handleSetPassword}>
 
               {/* Mobile + Fetch */}
               <div className="lp-form-group">
@@ -240,22 +231,67 @@ const ForgotPasswordPage = () => {
                 </div>
               )}
 
-              {/* OTP */}
               {otpSent && (
-                <div className="lp-form-group">
-                  <label className="lp-label">{t("ui.otp")}</label>
-                  <div className="lp-input-wrap">
-                    <span className="lp-input-adorn"><FaKey /></span>
-                    <input
-                      className="lp-input"
-                      type="text"
-                      maxLength={6}
-                      placeholder={t("ui.enterOtp")}
-                      value={otp}
-                      onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
-                    />
+                <>
+                  <div className="lp-form-group">
+                    <label className="lp-label">{t("ui.otp")}</label>
+                    <div className="lp-input-wrap">
+                      <span className="lp-input-adorn"><FaKey /></span>
+                      <input
+                        className="lp-input"
+                        type="text"
+                        maxLength={6}
+                        placeholder={t("ui.enterOtp")}
+                        value={otp}
+                        onChange={(e) => setOtp(e.target.value.replace(/[^0-9]/g, ""))}
+                      />
+                    </div>
                   </div>
-                </div>
+                  <div className="lp-form-group">
+                    <label className="lp-label">{t("ui.newPassword")}</label>
+                    <div className="lp-input-wrap">
+                      <span className="lp-input-adorn"><FaLock /></span>
+                      <input
+                        className="lp-input"
+                        type={showNewPassword ? "text" : "password"}
+                        placeholder={t("ui.newPassword")}
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="lp-eye-btn"
+                        onClick={() => setShowNewPassword((v) => !v)}
+                        aria-label={showNewPassword ? "Hide new password" : "Show new password"}
+                      >
+                        {showNewPassword ? <FaEyeSlash /> : <FaEye />}
+                      </button>
+                    </div>
+                  </div>
+                  <div className="lp-form-group">
+                    <label className="lp-label">{t("ui.confirmPassword")}</label>
+                    <div className="lp-input-wrap">
+                      <span className="lp-input-adorn"><FaLock /></span>
+                      <input
+                        className="lp-input"
+                        type={showConfirmPassword ? "text" : "password"}
+                        placeholder={t("ui.confirmPassword")}
+                        value={confirmPassword}
+                        onChange={(e) => setConfirmPassword(e.target.value)}
+                        autoComplete="new-password"
+                      />
+                      <button
+                        type="button"
+                        className="lp-eye-btn"
+                        onClick={() => setShowConfirmPassword((v) => !v)}
+                        aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}
+                      >
+                        {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
+                      </button>
+                    </div>
+                  </div>
+                </>
               )}
 
               {/* Action button */}
@@ -266,7 +302,7 @@ const ForgotPasswordPage = () => {
                   </button>
                 ) : (
                   <button type="submit" className="lp-btn-primary" style={{ marginBottom: "0.6rem" }} disabled={loading}>
-                    {loading ? t("ui.verifying") : t("ui.verifyOtp")} <FaArrowRight />
+                    {loading ? t("ui.verifying") : t("ui.setNewPassword")} <FaArrowRight />
                   </button>
                 )
               )}
@@ -288,15 +324,6 @@ const ForgotPasswordPage = () => {
         <div className="lp-footer-item"><div className="lp-footer-icon"><FaTruck /></div><div className="lp-footer-text"><strong>Fast Delivery</strong><span>Across Madhya Pradesh</span></div></div>
         <div className="lp-footer-item"><div className="lp-footer-icon"><FaHeadset /></div><div className="lp-footer-text"><strong>24/7 Support</strong><span>We're here to help</span></div></div>
       </div>
-
-      <Modal show={showModal} onHide={() => setShowModal(false)} centered backdrop="static">
-        <Modal.Body className="text-center py-4">
-          <h5>✅ OTP Verified Successfully!</h5>
-          <p className="text-muted">Redirecting you now…</p>
-          <Spinner animation="border" variant="success" size="sm" />
-        </Modal.Body>
-      </Modal>
-
 
     </div>
   );

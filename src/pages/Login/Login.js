@@ -5,9 +5,8 @@ import { login, verifyLogin2fa, resendLogin2fa } from "../../services/authServic
 import "./Login.css";
 import { toast} from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { useDispatch, useSelector } from "react-redux";
-import { fetchCartFromBackend } from "../../store/cartSlice";
-import { mergeGuestCartAfterLogin } from "../../services/cartService";
+import { useDispatch } from "react-redux";
+import { completeLoginSession } from "../../services/completeLoginSession";
 import { useTranslation } from "react-i18next";
 import {
   FaUser, FaLock, FaEye, FaEyeSlash, FaHome, FaArrowRight, FaKey,
@@ -42,7 +41,6 @@ const LoginPage = () => {
 
   const navigate = useNavigate();
   const { loginUser } = useContext(AuthContext);
-  const { items: cartItems } = useSelector((state) => state.cart);
   const dispatch = useDispatch();
 
   useEffect(() => {
@@ -67,32 +65,14 @@ const LoginPage = () => {
     return () => clearTimeout(t);
   }, [resendTimer]);
 
-  // App parity: merge guest cart before committing login; merge fail → do not loginUser.
-  const completeLogin = async (res) => {
-    if (res.token) sessionStorage.setItem("authToken", res.token);
-
-    const isMerge = await mergeGuestCartAfterLogin();
-    if (!isMerge) {
-      sessionStorage.removeItem("authToken");
-      toast.error("Cart sync failed. Please try login again.");
-      return false;
-    }
-
-    await loginUser(res);
-    dispatch(fetchCartFromBackend());
-    console.log("cart items: " + cartItems);
-
-    const role = (res.role || "").toUpperCase();
-    if (role.includes("SERVICE_PROVIDER")) { toast.success("Login Successful!"); navigate("/sp/dashboard"); return true; }
-    if (role.includes("DEPARTMENT") || role.includes("ADMIN") || role.includes("WAREHOUSE") || role.includes("RURALMART") || role.includes("SHG")) {
-      toast.success("Login Successful!");
-      navigate("/admin");
-      return true;
-    }
-    toast.success("Login Successful!");
-    navigate(location.state?.from || "/");
-    return true;
-  };
+  const completeLogin = (res) =>
+    completeLoginSession({
+      session: res,
+      loginUser,
+      dispatch,
+      navigate,
+      from: location.state?.from,
+    });
 
   const handleLogin = async (e) => {
     e.preventDefault();

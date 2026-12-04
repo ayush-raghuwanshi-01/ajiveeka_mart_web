@@ -1,12 +1,14 @@
-import { useState } from "react";
+import { useState, useContext } from "react";
 import axios from "axios";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import "./Login.css";
 import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
-import { sanitizeText } from "../../utils/security";
 import { useTranslation } from "react-i18next";
-import api from "../../services/api";
+import { useDispatch } from "react-redux";
+import { AuthContext } from "../../context/AuthContext";
+import { loginWithOtp } from "../../services/authService";
+import { completeLoginSession } from "../../services/completeLoginSession";
 import {
   FaMobileAlt, FaKey, FaArrowRight, FaSignInAlt,
   FaShoppingBag, FaHeart, FaLeaf,
@@ -25,6 +27,9 @@ function generateCaptcha() {
 
 const LoginWithOTP = () => {
   const { t } = useTranslation();
+  const { loginUser } = useContext(AuthContext);
+  const dispatch = useDispatch();
+  const location = useLocation();
   const [formData, setFormData] = useState({ mobileNumber: "", captchaText: "", selectedUserId: "" });
   // Pehle hardcode "QJN4" tha — ab random captcha (Login page jaisa)
   const [captchaCode, setCaptchaCode] = useState(generateCaptcha);
@@ -75,53 +80,31 @@ const LoginWithOTP = () => {
     finally { setLoading(false); }
   };
 
-  // ── VERIFY OTP ──
+  // ── VERIFY OTP AND SIGN IN ──
   const handleVerifyOtp = async () => {
     setError(""); setMessage("");
     if (!otp || otp.trim().length < 4) { toast.error("Enter valid OTP"); return; }
     try {
       setLoading(true);
-
-      // TEST MODE
-      if (otp.trim() === "1234") {
-        toast.success("OTP verified (test mode)");
-        const resetRes = await api.post(`${BASE_URL}/setpassword/resetpassword`,
-          { mobileNumber: formData.mobileNumber, captchaText: formData.captchaText, userId: formData.selectedUserId, otp: otp.trim() },
-          { headers: { "Content-Type": "application/json" } }
-        );
-        if (resetRes.status === 200 && resetRes.data.status === true) {
-          setMessage("Password reset successful.\nYour OTP is now your password.");
-          toast.success("OTP verified successfully. OTP is now your password.");
-          setTimeout(() => navigate("/login"), 3000);
-        } else { setError(resetRes.data.message || "Password reset failed"); }
+      const res = await loginWithOtp(formData.mobileNumber, formData.selectedUserId, otp.trim());
+      if (res?.status === true && res?.data?.loginStep === "SUCCESS") {
+        await completeLoginSession({
+          session: res.data,
+          loginUser,
+          dispatch,
+          navigate,
+          from: location.state?.from,
+        });
         return;
       }
-
-      const verifyRes = await axios.post(`${BASE_URL}/mpmartv/verifyOtp`,
-        { mobile: formData.mobileNumber, otp: otp.trim() },
-        { headers: { "Content-Type": "application/json" } }
-      );
-      const verifyData = verifyRes.data;
-      if (verifyRes.status !== 200) { setError("OTP verification failed"); return; }
-      if (verifyData.errorMessage || verifyData.status === false) {
-        setError(verifyData.errorMessage || "Invalid OTP");
-        toast.error(verifyData.errorMessage || "Invalid OTP");
-        return;
-      }
-      toast.success(verifyData.successMessage || "OTP verified");
-
-      const resetRes = await axios.post(`${BASE_URL}/setpassword/resetpassword`,
-        { mobileNumber: formData.mobileNumber, captchaText: formData.captchaText, userId: formData.selectedUserId, otp: otp.trim() },
-        { headers: { "Content-Type": "application/json" } }
-      );
-      if (resetRes.status === 200 && resetRes.data.status === true) {
-        setMessage("Password reset successful.\nYour OTP is now your password.");
-        toast.success("OTP verified successfully. OTP is now your password.");
-        setTimeout(() => navigate("/login"), 3000);
-      } else { setError(resetRes.data.message || "Password reset failed"); }
+      const msg = res?.message || "Invalid OTP";
+      setError(msg);
+      toast.error(msg);
     } catch (err) {
       console.error("OTP Verify Error:", err);
-      setError(err.response?.data?.errorMessage || "Something went wrong. Please try again.");
+      const msg = err.response?.data?.message || "Something went wrong. Please try again.";
+      setError(msg);
+      toast.error(msg);
     } finally { setLoading(false); }
   };
 
