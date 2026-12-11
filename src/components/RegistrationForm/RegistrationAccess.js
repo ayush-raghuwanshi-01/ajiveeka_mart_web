@@ -1,10 +1,14 @@
 import React, { useState, useEffect } from "react";
 import { Form, Row, Col, Button, Spinner } from "react-bootstrap";
-import {  toast } from "react-toastify";
+import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import { useLocation } from "react-router-dom";
 
-const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) => {
+const RegistrationAccess = ({
+  onVerified,
+  onShgFetched,
+  setVerifiedMobileNo,
+}) => {
   const isValidationNeeded = true;
   const location = useLocation();
 
@@ -21,11 +25,23 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
   const [loading, setLoading] = useState(false);
   const [resendTimer, setResendTimer] = useState(0);
   const [captcha, setCaptcha] = useState(generateCaptcha());
+  const [otpVerifyTimer, setOtpVerifyTimer] = useState(0);
+
+  // Minimum wait before seller OTP verification
+  useEffect(() => {
+    if (otpVerifyTimer <= 0) return;
+
+    const timerId = setTimeout(() => {
+      setOtpVerifyTimer((prev) => Math.max(prev - 1, 0));
+    }, 1000);
+
+    return () => clearTimeout(timerId);
+  }, [otpVerifyTimer]);
 
   function generateCaptcha() {
     const chars = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
     return Array.from({ length: 5 }, () =>
-      chars.charAt(Math.floor(Math.random() * chars.length))
+      chars.charAt(Math.floor(Math.random() * chars.length)),
     ).join("");
   }
 
@@ -36,6 +52,7 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
       setOtpSent(false);
       setOtpVerified(false);
       setResendTimer(0);
+      setOtpVerifyTimer(0);
       setCaptcha(generateCaptcha());
     }
   }, [location.state]);
@@ -91,7 +108,7 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
         {
           method: "GET",
           headers: { "Content-Type": "application/json" },
-        }
+        },
       );
 
       if (!response.ok) {
@@ -103,10 +120,18 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
       if (data?.srlm) {
         setShgData(data);
         onShgFetched && onShgFetched(data);
+
         toast.success("SHG data found and OTP sent successfully!");
+
         setOtpSent(true);
         setOtpVerified(false);
         setResendTimer(120);
+        setOtpVerifyTimer(30);
+
+        setFormData((prev) => ({
+          ...prev,
+          otp: "",
+        }));
       } else {
         toast.error(data?.errorMessage || "No SHG data found");
         setShgData(null);
@@ -115,7 +140,9 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
       }
     } catch (error) {
       console.error("Error fetching SHG data:", error);
-      toast.error("Failed to fetch SHG data. Please check the server or try again.");
+      toast.error(
+        "Failed to fetch SHG data. Please check the server or try again.",
+      );
     } finally {
       setLoading(false);
     }
@@ -124,8 +151,14 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
   const handleVerifyOtp = async () => {
     const { code, mobile, otp } = formData;
 
-    if (!otp) {
-      toast.warning("Please enter the OTP");
+    if (otpVerifyTimer > 0) {
+      toast.warning(
+        `Please wait ${otpVerifyTimer} seconds before verifying OTP.`,
+      );
+      return;
+    }
+    if (otp.length !== 6) {
+      toast.warning("Please enter a valid 6-digit OTP");
       return;
     }
 
@@ -143,7 +176,7 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(payload),
-        }
+        },
       );
 
       if (!response.ok) {
@@ -153,8 +186,8 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
       const data = await response.json();
 
       if (data?.id === 1 || data === true) {
-          // OTP verified mobile save in parent
-  setVerifiedMobileNo(mobile.trim());
+        // OTP verified mobile save in parent
+        setVerifiedMobileNo(mobile.trim());
         toast.success("OTP verified successfully!");
         setOtpVerified(true);
         onVerified();
@@ -175,12 +208,12 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
     setOtpSent(false);
     setOtpVerified(false);
     setResendTimer(0);
+    setOtpVerifyTimer(0);
     setCaptcha(generateCaptcha());
   };
 
   return (
     <div className="border rounded p-4 bg-white shadow-sm">
-    
       <h5 className="text-primary fw-bold mb-3">Verify</h5>
 
       <Form>
@@ -294,9 +327,20 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
                 />
               </Form.Group>
             </Col>
-            <Col md={6} className="d-flex align-items-end justify-content-start">
-              <Button variant="success" onClick={handleVerifyOtp} disabled={loading}>
-                {loading ? "Verifying..." : "Verify OTP"}
+            <Col
+              md={6}
+              className="d-flex align-items-end justify-content-start"
+            >
+              <Button
+                variant="success"
+                onClick={handleVerifyOtp}
+                disabled={loading || otpVerifyTimer > 0}
+              >
+                {loading
+                  ? "Verifying..."
+                  : otpVerifyTimer > 0
+                    ? `Wait ${otpVerifyTimer}s`
+                    : "Verify OTP"}
               </Button>
             </Col>
           </Row>
@@ -304,7 +348,11 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
 
         <Row className="mt-3">
           <Col className="d-flex justify-content-end gap-2">
-            <Button variant="secondary" onClick={handleClear} disabled={loading}>
+            <Button
+              variant="secondary"
+              onClick={handleClear}
+              disabled={loading}
+            >
               Clear
             </Button>
 
@@ -316,8 +364,8 @@ const RegistrationAccess = ({ onVerified, onShgFetched ,setVerifiedMobileNo,}) =
               {loading
                 ? "Processing..."
                 : resendTimer > 0
-                ? `Resend OTP in ${resendTimer}s`
-                : "Send OTP"}
+                  ? `Resend OTP in ${resendTimer}s`
+                  : "Send OTP"}
             </Button>
           </Col>
         </Row>
