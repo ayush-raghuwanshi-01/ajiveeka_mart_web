@@ -73,7 +73,8 @@ export default function AddWarehousePage() {
 
       case "warehouseNameHindi":
         if (value.length > 50) error = "Maximum 50 characters allowed";
-        else if (!HINDI_REGEX.test(value)) error = "Only hindi characters allowed";
+        else if (!HINDI_REGEX.test(value))
+          error = "Only hindi characters allowed";
         break;
 
       case "address":
@@ -96,45 +97,40 @@ export default function AddWarehousePage() {
           error = "Contact person name must be max 50 characters";
         break;
 
-case "contactMobile":
-  if (!/^[0-9]*$/.test(value)) {
-    error = "Only numbers allowed";
-    break;
-  }
+      case "contactMobile":
+        if (!/^[0-9]*$/.test(value)) {
+          error = "Only numbers allowed";
+          break;
+        }
 
-  if (value.length > 10) {
-    error = "Maximum 10 digits allowed";
-    break;
-  }
+        if (value.length > 10) {
+          error = "Maximum 10 digits allowed";
+          break;
+        }
 
-  if (value.length === 10) {
+        if (value.length === 10) {
+          // Must start from 6-9
+          if (!INDIAN_MOBILE_REGEX.test(value)) {
+            error = "Enter valid Indian mobile number";
+            break;
+          }
 
-    // Must start from 6-9
-    if (!INDIAN_MOBILE_REGEX.test(value)) {
-      error = "Enter valid Indian mobile number";
-      break;
-    }
+          // Reject same digit repeated (1111111111)
+          if (/^(\d)\1{9}$/.test(value)) {
+            error = "Invalid mobile number";
+            break;
+          }
 
-    // Reject same digit repeated (1111111111)
-    if (/^(\d)\1{9}$/.test(value)) {
-      error = "Invalid mobile number";
-      break;
-    }
+          // Reject sequential numbers
+          const sequences = ["0123456789", "1234567890", "9876543210"];
 
-    // Reject sequential numbers
-    const sequences = [
-      "0123456789",
-      "1234567890",
-      "9876543210"
-    ];
+          if (sequences.includes(value)) {
+            error = "Invalid mobile number";
+            break;
+          }
+        }
 
-    if (sequences.includes(value)) {
-      error = "Invalid mobile number";
-      break;
-    }
-  }
-
-  break;
+        break;
 
       default:
         break;
@@ -203,9 +199,10 @@ case "contactMobile":
 
     if (!model.contactPerson.trim())
       e.contactPerson = "Contact person is required";
-
     if (!model.contactMobile.trim())
       e.contactMobile = "Contact mobile is required";
+    else if (!INDIAN_MOBILE_REGEX.test(model.contactMobile.trim()))
+      e.contactMobile = "Enter valid Indian mobile number";
 
     setErrs((prev) => ({ ...prev, ...e }));
     return Object.keys(e).length === 0;
@@ -214,7 +211,7 @@ case "contactMobile":
   // ---------------- SUBMIT ----------------
   const submit = async () => {
     if (!validate()) return;
-    
+
     const confirmMessage = "Are you sure you want to create Warehouse ?";
     const result = await Swal.fire({
       title: "Confirm",

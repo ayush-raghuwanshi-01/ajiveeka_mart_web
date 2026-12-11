@@ -38,8 +38,8 @@ export default function EditProfile() {
     shgGroupName: "",
     firstName: "",
     lastName: "",
-    gender: "",      
-    dob: "", 
+    gender: "",
+    dob: "",
     address: {
       permanent: {
         state: "",
@@ -68,8 +68,6 @@ export default function EditProfile() {
   const [serverVariant, setServerVariant] = useState("success");
   const [sameAsPresent, setSameAsPresent] = useState(false);
 
-
-
   // ✅ pincode lookup states
   const [presentPostOffices, setPresentPostOffices] = useState([]);
   const [permanentPostOffices, setPermanentPostOffices] = useState([]);
@@ -80,9 +78,6 @@ export default function EditProfile() {
   const { user } = useContext(AuthContext);
   const role = user?.role;
 
-
-
-
   // ===================== FETCH ON LOAD =====================
   useEffect(() => {
     if (role === "ROLE_DEPARTMENT" || role === "ROLE_WAREHOUSE") {
@@ -90,11 +85,9 @@ export default function EditProfile() {
     } else if (role === "ROLE_SHG") {
       const shgId = user?.username?.replace(/\D/g, "");
       fetchSHGDetails(shgId);
-    } 
-    
-    else if (role === "ROLE_CUSTOMER") {
-  fetchCustomerDetails(user?.userId);
-}
+    } else if (role === "ROLE_CUSTOMER") {
+      fetchCustomerDetails(user?.userId);
+    }
   }, [role, user?.id]);
 
   const fetchOnLoad = async () => {
@@ -192,8 +185,8 @@ export default function EditProfile() {
         lastName: customerData.lastName || "",
         mobileNo: customerData.mobile || "",
         email: customerData.email || "",
-        gender: customerData.gender || "",       
-        dob: customerData.dob || "",  
+        gender: customerData.gender || "",
+        dob: customerData.dob || "",
         address: {
           present: {
             state: present.state || "", // stateId
@@ -247,14 +240,16 @@ export default function EditProfile() {
 
       if (field === "mobileNo") {
         if (!value) updated.mobileNo = "Mobile is required";
-        else if (!/^\d{10}$/.test(value))
-          updated.mobileNo = "Mobile must be 10 digits";
+        else if (!/^[6-9]\d{9}$/.test(value))
+          updated.mobileNo =
+            "Mobile must be 10 digits starting with 6, 7, 8 or 9";
         else delete updated.mobileNo;
       }
 
       if (field === "alternateMobileNo") {
-        if (value && !/^\d{10}$/.test(value))
-          updated.alternateMobileNo = "Alternate mobile must be 10 digits";
+        if (value && !/^[6-9]\d{9}$/.test(value))
+          updated.alternateMobileNo =
+            "Alternate mobile must be 10 digits starting with 6, 7, 8 or 9";
         else delete updated.alternateMobileNo;
       }
 
@@ -456,15 +451,16 @@ export default function EditProfile() {
     const newErrors = {};
 
     if (!form.mobileNo) newErrors.mobileNo = "Mobile is required";
-    else if (!/^\d{10}$/.test(form.mobileNo))
-      newErrors.mobileNo = "Mobile must be 10 digits";
+    else if (!/^[6-9]\d{9}$/.test(form.mobileNo))
+      newErrors.mobileNo =
+        "Mobile must be 10 digits starting with 6, 7, 8 or 9";
 
     if (form.email && !/\S+@\S+\.\S+/.test(form.email))
       newErrors.email = "Email is invalid";
 
-    if (form.alternateMobileNo && !/^\d{10}$/.test(form.alternateMobileNo))
-      newErrors.alternateMobileNo = "Alternate mobile must be 10 digits";
-
+    if (form.alternateMobileNo && !/^[6-9]\d{9}$/.test(form.alternateMobileNo))
+      newErrors.alternateMobileNo =
+        "Alternate mobile must be 10 digits starting with 6, 7, 8 or 9";
     if (role === "ROLE_CUSTOMER") {
       // Present
       if (!form.address.present.pinCode)
@@ -597,11 +593,10 @@ export default function EditProfile() {
       //   setServerVariant("danger");
       // }
       if (response?.successMessage) {
-
         await Swal.fire({
           icon: "success",
           title: "Profile Updated Successfully!",
-         // text: response.successMessage || "Your profile has been updated.",
+          // text: response.successMessage || "Your profile has been updated.",
           confirmButtonColor: "#28a745",
         });
 
@@ -614,7 +609,6 @@ export default function EditProfile() {
         } else {
           navigate("/");
         }
-
       } else if (response?.errorMessage) {
         Swal.fire({
           icon: "error",
@@ -646,132 +640,171 @@ export default function EditProfile() {
 
           <Form onSubmit={handleSubmit}>
             <Row className="g-3">
-
-
-
               {/* =================== DEPARTMENT / WAREHOUSE =================== */}
-{["ROLE_DEPARTMENT", "ROLE_WAREHOUSE"].includes(role) && (
-  <>
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Name <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          value={form.name}
-          onChange={(e) => updateField("name", e.target.value)}
-          isInvalid={!!errors.name}
-        />
-        <Form.Control.Feedback type="invalid">{errors.name}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+              {["ROLE_DEPARTMENT", "ROLE_WAREHOUSE"].includes(role) && (
+                <>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Name <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        value={form.name}
+                        onChange={(e) => updateField("name", e.target.value)}
+                        isInvalid={!!errors.name}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.name}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Email <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          value={form.email}
-          onChange={(e) => updateField("email", e.target.value)}
-          isInvalid={!!errors.email}
-        />
-        <Form.Control.Feedback type="invalid">{errors.email}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Email <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        value={form.email}
+                        onChange={(e) => updateField("email", e.target.value)}
+                        isInvalid={!!errors.email}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.email}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Designation <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          value={form.designation}
-          onChange={(e) => updateField("designation", e.target.value)}
-          isInvalid={!!errors.designation}
-        />
-        <Form.Control.Feedback type="invalid">{errors.designation}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Designation <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        value={form.designation}
+                        onChange={(e) =>
+                          updateField("designation", e.target.value)
+                        }
+                        isInvalid={!!errors.designation}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.designation}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Mobile Number <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          maxLength={10}
-          value={form.mobileNo}
-          onChange={(e) => updateField("mobileNo", e.target.value)}
-          isInvalid={!!errors.mobileNo}
-        />
-        <Form.Control.Feedback type="invalid">{errors.mobileNo}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
-  </>
-)}
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Mobile Number <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        maxLength={10}
+                        value={form.mobileNo}
+                        onChange={(e) =>
+                          updateField("mobileNo", e.target.value)
+                        }
+                        isInvalid={!!errors.mobileNo}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.mobileNo}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
+                </>
+              )}
 
+              {/* ============================== SHG ============================== */}
+              {role === "ROLE_SHG" && (
+                <>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Mobile Holder Name{" "}
+                        <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        value={form.name}
+                        onChange={(e) => updateField("name", e.target.value)}
+                        isInvalid={!!errors.name}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.name}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-{/* ============================== SHG ============================== */}
-{role === "ROLE_SHG" && (
-  <>
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Mobile Holder Name <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          value={form.name}
-          onChange={(e) => updateField("name", e.target.value)}
-          isInvalid={!!errors.name}
-        />
-        <Form.Control.Feedback type="invalid">{errors.name}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Mobile Holder Designation{" "}
+                        <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        value={form.designation}
+                        onChange={(e) =>
+                          updateField("designation", e.target.value)
+                        }
+                        isInvalid={!!errors.designation}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.designation}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Mobile Holder Designation <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          value={form.designation}
-          onChange={(e) => updateField("designation", e.target.value)}
-          isInvalid={!!errors.designation}
-        />
-        <Form.Control.Feedback type="invalid">{errors.designation}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>
+                        Registered Mobile Number{" "}
+                        <span style={{ color: "red" }}>*</span>
+                      </Form.Label>
+                      <Form.Control
+                        maxLength={10}
+                        value={form.mobileNo}
+                        onChange={(e) =>
+                          updateField("mobileNo", e.target.value)
+                        }
+                        isInvalid={!!errors.mobileNo}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.mobileNo}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Registered Mobile Number <span style={{ color: 'red' }}>*</span></Form.Label>
-        <Form.Control
-          maxLength={10}
-          value={form.mobileNo}
-          onChange={(e) => updateField("mobileNo", e.target.value)}
-          isInvalid={!!errors.mobileNo}
-        />
-        <Form.Control.Feedback type="invalid">{errors.mobileNo}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>Alternate Mobile Number</Form.Label>
+                      <Form.Control
+                        maxLength={10}
+                        value={form.alternateMobileNo}
+                        onChange={(e) =>
+                          updateField("alternateMobileNo", e.target.value)
+                        }
+                        isInvalid={!!errors.alternateMobileNo}
+                      />
+                      <Form.Control.Feedback type="invalid">
+                        {errors.alternateMobileNo}
+                      </Form.Control.Feedback>
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>Alternate Mobile Number</Form.Label>
-        <Form.Control
-          maxLength={10}
-          value={form.alternateMobileNo}
-          onChange={(e) => updateField("alternateMobileNo", e.target.value)}
-          isInvalid={!!errors.alternateMobileNo}
-        />
-        <Form.Control.Feedback type="invalid">{errors.alternateMobileNo}</Form.Control.Feedback>
-      </Form.Group>
-    </Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>SHG Group Code</Form.Label>
+                      <Form.Control value={form.shgGroupCode} disabled />
+                    </Form.Group>
+                  </Col>
 
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>SHG Group Code</Form.Label>
-        <Form.Control value={form.shgGroupCode} disabled />
-      </Form.Group>
-    </Col>
-
-    <Col md={6}>
-      <Form.Group>
-        <Form.Label>SHG Group Name</Form.Label>
-        <Form.Control value={form.shgGroupName} disabled />
-      </Form.Group>
-    </Col>
-  </>
-)}
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>SHG Group Name</Form.Label>
+                      <Form.Control value={form.shgGroupName} disabled />
+                    </Form.Group>
+                  </Col>
+                </>
+              )}
               {/* ============ CUSTOMER ONLY SECTION UPDATED ============ */}
               {role === "ROLE_CUSTOMER" && (
                 <>
@@ -788,24 +821,28 @@ export default function EditProfile() {
                       <Form.Control value={form.lastName} readOnly disabled />
                     </Form.Group>
                   </Col>
-                <Col md={6}>
-  <Form.Group>
-    <Form.Label>Gender</Form.Label>
-    <Form.Control value={form.gender || "-"} readOnly disabled />
-  </Form.Group>
-</Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>Gender</Form.Label>
+                      <Form.Control
+                        value={form.gender || "-"}
+                        readOnly
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
 
-<Col md={6}>
-  <Form.Group>
-    <Form.Label>Date of Birth</Form.Label>
-    <Form.Control
-      type="date"
-      value={form.dob ? form.dob.split("T")[0] : ""}
-      readOnly
-      disabled
-    />
-  </Form.Group>
-</Col>
+                  <Col md={6}>
+                    <Form.Group>
+                      <Form.Label>Date of Birth</Form.Label>
+                      <Form.Control
+                        type="date"
+                        value={form.dob ? form.dob.split("T")[0] : ""}
+                        readOnly
+                        disabled
+                      />
+                    </Form.Group>
+                  </Col>
                   <Col md={6}>
                     <Form.Group>
                       <Form.Label>Mobile Number</Form.Label>

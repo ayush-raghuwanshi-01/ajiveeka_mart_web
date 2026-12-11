@@ -3,14 +3,13 @@ import SectionHeader from "../../../components/Shared/SectionHeader";
 import DataTable from "../../../components/Shared/AdminStyles/DataTable";
 import api from "../../../services/api";
 import { useNavigate } from "react-router-dom";
-import { toast } from 'react-toastify';
+import { toast } from "react-toastify";
 import Swal from "sweetalert2";
 
 // ====== API BASE URL (from .env) ======
 const API_BASE_URL = process.env.REACT_APP_API_URL;
 const BASE_URL = process.env.REACT_APP_API_URL || "";
 const IMAGE_FALLBACK = `${process.env.REACT_APP_IMAGE_BASE_URL}/images/no-image-available.png`;
-
 
 // ====== STATUS MAPPING ======
 
@@ -74,10 +73,8 @@ const mapEntityType = (code) => {
   return "";
 };
 
-
 const SHGProductMappingApproval = () => {
   const navigate = useNavigate();
-
 
   const [backendStatusList, setBackendStatusList] = useState([]);
 
@@ -89,81 +86,62 @@ const SHGProductMappingApproval = () => {
   const [rows, setRows] = useState([]);
   const [allRows, setAllRows] = useState([]);
 
-
   const [districtList, setDistrictList] = useState([]);
   const [blockList, setBlockList] = useState([]);
 
+  function getSafeDemography() {
+    try {
+      const raw = localStorage.getItem("demography");
 
+      if (!raw) return null;
 
-function getSafeDemography() {
+      const parsed = JSON.parse(raw);
 
-  try {
+      // return {
 
-    const raw = localStorage.getItem("demography");
+      //   demographyTypeName:
 
-    if (!raw) return null;
+      //     typeof parsed.demographyTypeName === "string"
+      //       ? parsed.demographyTypeName.replace(/[<>]/g, "")
+      //       : "",
 
-    const parsed = JSON.parse(raw);
+      //   demographyId:
 
+      //     Number.isInteger(Number(parsed.demographyId))
+      //       ? Number(parsed.demographyId)
+      //       : null,
 
-    // return {
+      // };
+      return {
+        demographyTypeName:
+          typeof parsed.demographyTypeName === "string"
+            ? parsed.demographyTypeName.replace(/[<>]/g, "")
+            : "",
 
-    //   demographyTypeName:
+        demographyId: Number.isInteger(Number(parsed.demographyId))
+          ? Number(parsed.demographyId)
+          : null,
 
-    //     typeof parsed.demographyTypeName === "string"
-    //       ? parsed.demographyTypeName.replace(/[<>]/g, "")
-    //       : "",
+        demographyTypeId: Number.isInteger(Number(parsed.demographyTypeId))
+          ? Number(parsed.demographyTypeId)
+          : null,
 
-
-    //   demographyId:
-
-    //     Number.isInteger(Number(parsed.demographyId))
-    //       ? Number(parsed.demographyId)
-    //       : null,
-
-    // };
-    return {
-  demographyTypeName:
-    typeof parsed.demographyTypeName === "string"
-      ? parsed.demographyTypeName.replace(/[<>]/g, "")
-      : "",
-
-  demographyId:
-    Number.isInteger(Number(parsed.demographyId))
-      ? Number(parsed.demographyId)
-      : null,
-
-  demographyTypeId:
-    Number.isInteger(Number(parsed.demographyTypeId))
-      ? Number(parsed.demographyTypeId)
-      : null,
-
-  districtName:
-    parsed.districtName || ""
-};
-
+        districtName: parsed.districtName || "",
+      };
+    } catch {
+      return null;
+    }
   }
 
-  catch {
+  const safeDemography = getSafeDemography();
 
-    return null;
+  const demographyType = safeDemography?.demographyTypeName;
 
-  }
-
-}
-
-
-
-const safeDemography = getSafeDemography();
-
-const demographyType = safeDemography?.demographyTypeName;
-
-const demographyDistrictId = safeDemography?.demographyId;
+  const demographyDistrictId = safeDemography?.demographyId;
 
   const demographyTypeId = safeDemography?.demograpgyTypeId;
 
   const isAdmin = demographyTypeId === 1;
-
 
   // Search & filters
   const [search, setSearch] = useState("");
@@ -193,7 +171,6 @@ const demographyDistrictId = safeDemography?.demographyId;
     }
   });
 
-
   // Sorting & pagination
   const [sortField, setSortField] = useState("dateOfCreation");
   const [sortOrder, setSortOrder] = useState("desc");
@@ -218,7 +195,6 @@ const demographyDistrictId = safeDemography?.demographyId;
   const [productHtml, setProductHtml] = useState("");
   const [productLoading, setProductLoading] = useState(false);
 
-
   const getTableFilters = () => {
     if (demographyType === "Block") {
       // filters state me district & block keys hata do
@@ -227,7 +203,7 @@ const demographyDistrictId = safeDemography?.demographyId;
         status: {
           ...tableFilters.status,
           value: filters.status || "",
-        }
+        },
       };
     }
     return tableFilters;
@@ -253,65 +229,62 @@ const demographyDistrictId = safeDemography?.demographyId;
   //   return ["0", "1", "2", "3", "4", "5", "6", "7", "8"];
   // };
 
-
-
-
   const tableFilters = {
     ...(demographyType === "Block"
       ? {} // block user: no district, no block dropdown
       : demographyType === "District"
         ? {
-          // district user: no district dropdown, but block dropdown available
-          block: {
-            label: "Block",
-            type: "dropdown",
-            value: filters.block || "",
-            options: (blockList || []).map((b) => ({
-              label: b.demoGraphyNameEnglish,
-              value: b.demoGraphyId,
-            })),
-            onChange: (val) => {
-              setFilters((prev) => ({
-                ...prev,
-                block: val,
-              }));
+            // district user: no district dropdown, but block dropdown available
+            block: {
+              label: "Block",
+              type: "dropdown",
+              value: filters.block || "",
+              options: (blockList || []).map((b) => ({
+                label: b.demoGraphyNameEnglish,
+                value: b.demoGraphyId,
+              })),
+              onChange: (val) => {
+                setFilters((prev) => ({
+                  ...prev,
+                  block: val,
+                }));
+              },
             },
-          },
-        }
+          }
         : {
-          // admin/other: district & block dropdown both available
-          district: {
-            label: "District",
-            type: "dropdown",
-            value: filters.district || "",
-            options: (districtList || []).map((d) => ({
-              label: d.demoGraphyNameEnglish,
-              value: d.demoGraphyId,
-            })),
-            onChange: (val) => {
-              setFilters((prev) => ({
-                ...prev,
-                district: val,
-                block: "", // reset block on district change
-              }));
+            // admin/other: district & block dropdown both available
+            district: {
+              label: "District",
+              type: "dropdown",
+              value: filters.district || "",
+              options: (districtList || []).map((d) => ({
+                label: d.demoGraphyNameEnglish,
+                value: d.demoGraphyId,
+              })),
+              onChange: (val) => {
+                setFilters((prev) => ({
+                  ...prev,
+                  district: val,
+                  block: "", // reset block on district change
+                }));
+              },
             },
-          },
-          block: {
-            label: "Block",
-            type: "dropdown",
-            value: filters.block || "",
-            options: (blockList || []).map((b) => ({
-              label: b.demoGraphyNameEnglish,
-              value: b.demoGraphyId,
-            })),
-            onChange: (val) => {
-              setFilters((prev) => ({
-                ...prev,
-                block: val,
-              }));
+            block: {
+              label: "Block",
+              type: "dropdown",
+              value: filters.block || "",
+              options: (blockList || []).map((b) => ({
+                label: b.demoGraphyNameEnglish,
+                value: b.demoGraphyId,
+              })),
+              onChange: (val) => {
+                setFilters((prev) => ({
+                  ...prev,
+                  block: val,
+                }));
+              },
             },
-          },
-        }),
+          }),
 
     status: {
       label: "Status",
@@ -328,9 +301,7 @@ const demographyDistrictId = safeDemography?.demographyId;
         }));
       },
     },
-
   };
-
 
   // ===== HELPERS =====
 
@@ -380,7 +351,6 @@ const demographyDistrictId = safeDemography?.demographyId;
     // Nobody can edit after publish and unpublish
     if (status === "7" || status === "8") return true;
 
-
     // Block can edit only pending
     if (role === "Block") return status !== "0";
 
@@ -393,12 +363,8 @@ const demographyDistrictId = safeDemography?.demographyId;
     return true;
   };
 
-
-
   const buildFetchParams = (start, length) => {
-
     const dispStatus = filters?.status || "";
-
 
     const sortKey = SORT_FIELD_MAP[sortField] || "id";
 
@@ -423,8 +389,6 @@ const demographyDistrictId = safeDemography?.demographyId;
       iSortCol_0: 0,
       sSortDir_0: sortOrder,
       mDataProp_0: sortKey,
- 
-      
     };
   };
 
@@ -439,7 +403,7 @@ const demographyDistrictId = safeDemography?.demographyId;
     supplierEntityType: bean.supplierEntityType,
     categoryName: bean.categoryName ?? "",
     productName: bean.productName ?? "",
-   // description: bean.description ?? "",
+    // description: bean.description ?? "",
     priceMRP: bean.priceMRP ?? "NA",
     priceMSP: bean.priceMSP ?? "NA",
     mobileNo: bean.notificationMobileNo ?? "NA",
@@ -457,7 +421,6 @@ const demographyDistrictId = safeDemography?.demographyId;
     remarkByBlock: bean.remarkByBlock ?? "",
     remarkByDistrict: bean.remarkByDistrict ?? "",
     remarkByState: bean.remarkByState ?? "",
-
   });
 
   // ===== DATA FETCH =====
@@ -477,15 +440,17 @@ const demographyDistrictId = safeDemography?.demographyId;
 
       const uniqueStatuses = Array.from(
         new Map(
-          (aaData || []).map(s => [s.statusCode, {
-            statusCode: s.statusCode,
-            statusLabel: s.statusLabel
-          }])
-        ).values()
+          (aaData || []).map((s) => [
+            s.statusCode,
+            {
+              statusCode: s.statusCode,
+              statusLabel: s.statusLabel,
+            },
+          ]),
+        ).values(),
       );
 
       setBackendStatusList(uniqueStatuses);
-
 
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, start));
       setRows(mapped);
@@ -504,7 +469,6 @@ const demographyDistrictId = safeDemography?.demographyId;
     setEditModalOpen(true);
 
     try {
-
       const res = await api.get(`/department/productDetailss/${row.id}`);
       setEditRowData(res.data);
     } catch (error) {
@@ -514,7 +478,6 @@ const demographyDistrictId = safeDemography?.demographyId;
       setEditLoading(false);
     }
   };
-
 
   const handleEditChange = (e) => {
     const { name, value } = e.target;
@@ -527,9 +490,19 @@ const demographyDistrictId = safeDemography?.demographyId;
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editRowData || !editRowData.id) return;
+    if (
+      editRowData.notificationMobileNo &&
+      !/^[6-9]\d{9}$/.test(String(editRowData.notificationMobileNo).trim())
+    ) {
+      toast.error("Mobile number must be 10 digits starting with 6, 7, 8 or 9");
+      return;
+    }
     setEditLoading(true);
     try {
-      await api.post(`/department/updateSRLMSHGsProduct/${editRowData.id}`, editRowData);
+      await api.post(
+        `/department/updateSRLMSHGsProduct/${editRowData.id}`,
+        editRowData,
+      );
       setEditModalOpen(false);
       setEditRowData(null);
       fetchData(currentPage, pageSize); // Refresh the list
@@ -540,31 +513,32 @@ const demographyDistrictId = safeDemography?.demographyId;
     }
   };
 
-
   const fetchFullData = async () => {
     try {
       // Try fetching all records from API
       const params = buildFetchParams(0, 2000000000); // very large number to get all
-      const res = await api.get("/department/fetchSRLMSHGsProductList", { params });
+      const res = await api.get("/department/fetchSRLMSHGsProductList", {
+        params,
+      });
       console.log("res ::", res);
       const { aaData } = res.data || {};
       const list = aaData || [];
 
       const uniqueStatuses = Array.from(
         new Map(
-          (aaData || []).map(s => [s.statusCode, {
-            statusCode: s.statusCode,
-            statusLabel: s.statusLabel
-          }])
-        ).values()
+          (aaData || []).map((s) => [
+            s.statusCode,
+            {
+              statusCode: s.statusCode,
+              statusLabel: s.statusLabel,
+            },
+          ]),
+        ).values(),
       );
 
       setBackendStatusList(uniqueStatuses);
 
-
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, 0));
-
-
 
       setAllRows(mapped); // optional: keep for DataTable
       return mapped; // return full data for export
@@ -589,7 +563,7 @@ const demographyDistrictId = safeDemography?.demographyId;
       };
       const res = await api.get(
         "/department/fetchSRLMSHGsMemberInformationProductList",
-        { params }
+        { params },
       );
       setMembers(res.data || []);
     } catch (err) {
@@ -599,7 +573,6 @@ const demographyDistrictId = safeDemography?.demographyId;
       setMembersLoading(false);
     }
   };
-
 
   // const fetchProductDetails = async (row) => {
   //   if (!row) return;
@@ -650,9 +623,7 @@ const demographyDistrictId = safeDemography?.demographyId;
 
     const mapped = imgs
       .filter(Boolean)
-      .map((img) =>
-        img.startsWith("http") ? img : `${BASE_URL}${img}`
-      );
+      .map((img) => (img.startsWith("http") ? img : `${BASE_URL}${img}`));
 
     return mapped.length ? mapped : [IMAGE_FALLBACK];
   };
@@ -677,7 +648,12 @@ const demographyDistrictId = safeDemography?.demographyId;
         <img
           src={images[activeIndex]}
           className="d-block w-100 rounded"
-          style={{ height: "320px", width: "480px", objectFit: "contain", margin: "0 auto" }}
+          style={{
+            height: "320px",
+            width: "480px",
+            objectFit: "contain",
+            margin: "0 auto",
+          }}
           alt={`product-${activeIndex}`}
           onError={(e) => {
             e.target.onerror = null;
@@ -713,8 +689,6 @@ const demographyDistrictId = safeDemography?.demographyId;
     );
   };
 
-
-
   // ===== EFFECT =====
 
   useEffect(() => {
@@ -732,7 +706,7 @@ const demographyDistrictId = safeDemography?.demographyId;
       const matchedDistrict = districtList.find(
         (d) =>
           d.demoGraphyNameEnglish?.toLowerCase() ===
-          safeDemography.districtName.toLowerCase()
+          safeDemography.districtName.toLowerCase(),
       );
 
       if (matchedDistrict) {
@@ -744,17 +718,17 @@ const demographyDistrictId = safeDemography?.demographyId;
     }
   }, [demographyType, safeDemography, districtList]);
 
-
   useEffect(() => {
-    api.get("/department/fetchDistrictDemography")
-      .then(res => {
+    api
+      .get("/department/fetchDistrictDemography")
+      .then((res) => {
         setDistrictList(res.data?.aaData || []);
       })
       .catch(() => setDistrictList([]));
   }, []);
 
-  // Set filters.district once on mount if needed . 
-  //Already declare above . will cause extra renders and loops. 
+  // Set filters.district once on mount if needed .
+  //Already declare above . will cause extra renders and loops.
   // useEffect(() => {
   //   if (demographyType === "District" && demographyDistrictId && !filters.district) {
   //     setFilters(prev => ({ ...prev, district: demographyDistrictId }));
@@ -768,7 +742,8 @@ const demographyDistrictId = safeDemography?.demographyId;
       return;
     }
 
-    api.get(`/department/fetchBlockByDistrictSRLM/${filters.district}`)
+    api
+      .get(`/department/fetchBlockByDistrictSRLM/${filters.district}`)
       .then((res) => {
         setBlockList(res.data?.aaData || []);
       })
@@ -776,16 +751,18 @@ const demographyDistrictId = safeDemography?.demographyId;
   }, [filters.district]);
 
   useEffect(() => {
-    if (demographyType === "District" && demographyDistrictId && !filters.district) {
-      setFilters(prev => ({ ...prev, district: demographyDistrictId }));
+    if (
+      demographyType === "District" &&
+      demographyDistrictId &&
+      !filters.district
+    ) {
+      setFilters((prev) => ({ ...prev, district: demographyDistrictId }));
     }
   }, [demographyType, demographyDistrictId]);
 
   console.log("demographyDistrictId:", demographyDistrictId);
   console.log("demographyType:", demographyType);
   console.log("filters.district:", filters.district);
-
-
 
   // ===== HANDLERS =====
 
@@ -831,7 +808,7 @@ const demographyDistrictId = safeDemography?.demographyId;
       showCancelButton: true,
       confirmButtonText: "Yes, Update",
       cancelButtonText: "Cancel",
-      confirmButtonColor: "#e91e63",   // pink theme
+      confirmButtonColor: "#e91e63", // pink theme
       cancelButtonColor: "#6c757d",
     });
 
@@ -857,7 +834,6 @@ const demographyDistrictId = safeDemography?.demographyId;
         timer: 1500,
         showConfirmButton: false,
       });
-
     } catch (err) {
       console.error("Error updating status", err);
 
@@ -866,7 +842,6 @@ const demographyDistrictId = safeDemography?.demographyId;
         title: "Failed",
         text: "Something went wrong while updating.",
       });
-
     } finally {
       setLoading(false);
       setActionModalOpen(false);
@@ -897,7 +872,7 @@ const demographyDistrictId = safeDemography?.demographyId;
         {
           header: "Remark by District",
           accessor: "remarkByDistrict",
-        }
+        },
       );
     }
 
@@ -914,7 +889,7 @@ const demographyDistrictId = safeDemography?.demographyId;
         {
           header: "Remark by State",
           accessor: "remarkByState",
-        }
+        },
       );
     }
 
@@ -959,7 +934,6 @@ const demographyDistrictId = safeDemography?.demographyId;
       },
 
       //Added three column for remarks by each user
-
 
       ...remarkColumns,
 
@@ -1011,7 +985,6 @@ const demographyDistrictId = safeDemography?.demographyId;
 
           return (
             <div className="d-flex align-items-center gap-2">
-
               {/* ACTION */}
               <button
                 type="button"
@@ -1044,10 +1017,7 @@ const demographyDistrictId = safeDemography?.demographyId;
             </div>
           );
         },
-
-      }
-
-      ,
+      },
 
       {
         header: "More Details",
@@ -1075,10 +1045,8 @@ const demographyDistrictId = safeDemography?.demographyId;
           </button>
         ),
       },
-
-
     ],
-    [currentPage, pageSize]
+    [currentPage, pageSize],
   );
 
   // ===== EXPORT MAPPING =====
@@ -1109,29 +1077,28 @@ const demographyDistrictId = safeDemography?.demographyId;
   //   []
   // );
 
- const exportMapping = useMemo(() => {
-  return columns
-    .filter(col =>
-      col.accessor &&
-      !["sno", "action", "moreDetails", "requirementList"].includes(col.accessor)
-    )
-    .map(col => ({
-      label: col.header,
-      key: col.accessor
-    }));
-}, [columns]);
-
-
+  const exportMapping = useMemo(() => {
+    return columns
+      .filter(
+        (col) =>
+          col.accessor &&
+          !["sno", "action", "moreDetails", "requirementList"].includes(
+            col.accessor,
+          ),
+      )
+      .map((col) => ({
+        label: col.header,
+        key: col.accessor,
+      }));
+  }, [columns]);
 
   // ===== FILTER CONFIG (DataTable ko dene ke liye) =====
   const filterableColumns =
     demographyType === "Block"
-      ? ["status"]           // block user: only status filter visible
+      ? ["status"] // block user: only status filter visible
       : demographyType === "District"
-        ? ["block", "status"]  // district user: block + status filters
+        ? ["block", "status"] // district user: block + status filters
         : ["district", "block", "status"]; // admin/others: all filters
-
-
 
   console.log("Filters sent to DataTable:", getTableFilters());
   console.log("API_BASE_URL:", API_BASE_URL);
@@ -1140,7 +1107,6 @@ const demographyDistrictId = safeDemography?.demographyId;
   console.log("filters:", filters);
   console.log("rows:", rows);
   console.log("getTableFilters:", getTableFilters());
-
 
   return (
     <div className="pink-box p-4 rounded shadow-sm">
@@ -1169,7 +1135,6 @@ const demographyDistrictId = safeDemography?.demographyId;
           loading,
           fetchFullData,
           filterableColumns,
-
         }}
         export={{
           mapping: exportMapping,
@@ -1242,12 +1207,7 @@ const demographyDistrictId = safeDemography?.demographyId;
                         )}
                       </>
                     )}
-
-
                   </select>
-
-
-
                 </div>
 
                 <div className="form-group col-md-6">
@@ -1288,9 +1248,7 @@ const demographyDistrictId = safeDemography?.demographyId;
         <div className="custom-modal-backdrop">
           <div className="custom-modal custom-modal-lg">
             <div className="custom-modal-header">
-              <h5 className="custom-modal-title">
-                Member List (SHG Members)
-              </h5>
+              <h5 className="custom-modal-title">Member List (SHG Members)</h5>
               <button
                 type="button"
                 className="custom-modal-close"
@@ -1333,105 +1291,113 @@ const demographyDistrictId = safeDemography?.demographyId;
 
       {/* ===== PRODUCT DETAILS MODAL ===== */}
       {productModalOpen && (
-  <div className="custom-modal-backdrop">
-    <div className="custom-modal custom-modal-xl product-modal">
-      
-      {/* ===== HEADER ===== */}
-      <div className="custom-modal-header product-header">
-        <h4 className="custom-modal-title">
-          <i className="bi bi-box-seam me-2"></i>
-          PRODUCT DETAILS
-        </h4>
-        <button
-          type="button"
-          className="custom-modal-close modern-close"
-          onClick={() => {
-            setProductModalOpen(false);
-            setActiveRow(null);
-          }}
-        >
-          ×
-        </button>
-      </div>
-
-      {/* ===== BODY ===== */}
-      <div className="product-modal-body">
-
-        {productLoading ? (
-          <div className="text-center py-4">
-            <div className="spinner-border text-primary"></div>
-            <p className="mt-2">Loading Product Details...</p>
-          </div>
-        ) : productHtml?.error ? (
-          <div className="alert alert-danger">
-            Error loading product details
-          </div>
-        ) : productHtml ? (
-          <>
-            {/* ===== PRODUCT BASIC INFO ===== */}
-            <div className="product-info-card">
-              <div className="row g-3">
-
-                <InfoItem label="Product Name" value={productHtml?.productName} />
-                <InfoItem label="Category" value={productHtml?.categoryName} />
-                 <InfoItem label="Category" value={productHtml?.subCategoryName} />
-                <InfoItem label="Actual Price" value={productHtml?.productMRP} />
-                <InfoItem label="Unit" value={productHtml?.unitName} />
-                <InfoItem label="Group" value={productHtml?.groupName} />
-
-              </div>
-
-              {productHtml?.productDescription && (
-                <div className="mt-3">
-                  <label className="info-label">Description</label>
-                  <div className="description-box">
-                    {productHtml.productDescription}
-                  </div>
-                </div>
-              )}
+        <div className="custom-modal-backdrop">
+          <div className="custom-modal custom-modal-xl product-modal">
+            {/* ===== HEADER ===== */}
+            <div className="custom-modal-header product-header">
+              <h4 className="custom-modal-title">
+                <i className="bi bi-box-seam me-2"></i>
+                PRODUCT DETAILS
+              </h4>
+              <button
+                type="button"
+                className="custom-modal-close modern-close"
+                onClick={() => {
+                  setProductModalOpen(false);
+                  setActiveRow(null);
+                }}
+              >
+                ×
+              </button>
             </div>
 
-            {/* ===== ATTRIBUTES TABLE ===== */}
-            {productHtml?.productSupplierAttributes &&
-              productHtml.productSupplierAttributes.length > 0 && (
-                <div className="attributes-section mt-4">
-                  <h6 className="section-title">Product Attributes</h6>
-                  <div className="table-responsive">
-                    <table className="table table-bordered attribute-table">
-                      <thead>
-                        <tr>
-                          <th>Attribute</th>
-                          <th>Value</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        {productHtml.productSupplierAttributes.map((attr, index) => (
-                          <tr key={index}>
-                            <td>{attr.attributeName || "-"}</td>
-                            <td>{attr.attributeValue || "-"}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+            {/* ===== BODY ===== */}
+            <div className="product-modal-body">
+              {productLoading ? (
+                <div className="text-center py-4">
+                  <div className="spinner-border text-primary"></div>
+                  <p className="mt-2">Loading Product Details...</p>
                 </div>
-              )}
+              ) : productHtml?.error ? (
+                <div className="alert alert-danger">
+                  Error loading product details
+                </div>
+              ) : productHtml ? (
+                <>
+                  {/* ===== PRODUCT BASIC INFO ===== */}
+                  <div className="product-info-card">
+                    <div className="row g-3">
+                      <InfoItem
+                        label="Product Name"
+                        value={productHtml?.productName}
+                      />
+                      <InfoItem
+                        label="Category"
+                        value={productHtml?.categoryName}
+                      />
+                      <InfoItem
+                        label="Category"
+                        value={productHtml?.subCategoryName}
+                      />
+                      <InfoItem
+                        label="Actual Price"
+                        value={productHtml?.productMRP}
+                      />
+                      <InfoItem label="Unit" value={productHtml?.unitName} />
+                      <InfoItem label="Group" value={productHtml?.groupName} />
+                    </div>
 
-            {/* ===== IMAGE SLIDER ===== */}
-            <div className="mt-4">
-              <h6 className="section-title">Product Images</h6>
-              <ImageSlider images={getProductImages(productHtml)} />
+                    {productHtml?.productDescription && (
+                      <div className="mt-3">
+                        <label className="info-label">Description</label>
+                        <div className="description-box">
+                          {productHtml.productDescription}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* ===== ATTRIBUTES TABLE ===== */}
+                  {productHtml?.productSupplierAttributes &&
+                    productHtml.productSupplierAttributes.length > 0 && (
+                      <div className="attributes-section mt-4">
+                        <h6 className="section-title">Product Attributes</h6>
+                        <div className="table-responsive">
+                          <table className="table table-bordered attribute-table">
+                            <thead>
+                              <tr>
+                                <th>Attribute</th>
+                                <th>Value</th>
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {productHtml.productSupplierAttributes.map(
+                                (attr, index) => (
+                                  <tr key={index}>
+                                    <td>{attr.attributeName || "-"}</td>
+                                    <td>{attr.attributeValue || "-"}</td>
+                                  </tr>
+                                ),
+                              )}
+                            </tbody>
+                          </table>
+                        </div>
+                      </div>
+                    )}
+
+                  {/* ===== IMAGE SLIDER ===== */}
+                  <div className="mt-4">
+                    <h6 className="section-title">Product Images</h6>
+                    <ImageSlider images={getProductImages(productHtml)} />
+                  </div>
+                </>
+              ) : (
+                <div className="text-center py-4 text-muted">No data found</div>
+              )}
             </div>
-          </>
-        ) : (
-          <div className="text-center py-4 text-muted">
-            No data found
           </div>
-        )}
-      </div>
-    </div>
-  </div>
-)}
+        </div>
+      )}
 
       {editModalOpen && (
         <div className="custom-modal-backdrop">
@@ -1528,7 +1494,6 @@ const demographyDistrictId = safeDemography?.demographyId;
                     />
                   </div>
 
-
                   <div className="form-group col-md-6 mb-3">
                     <label>Available Quantity</label>
                     <input
@@ -1557,13 +1522,13 @@ const demographyDistrictId = safeDemography?.demographyId;
                   <div className="form-group col-md-6 mb-3">
                     <label>Mobile No.</label>
                     <input
-                      type="number"
-                      name="mobileno"
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={10}
+                      name="notificationMobileNo"
                       className="form-control"
-                      value={editRowData.mobileNo ?? ""}
+                      value={editRowData.notificationMobileNo ?? ""}
                       onChange={handleEditChange}
-                      step="0.01"
-                      min={0}
                     />
                   </div>
 
@@ -1653,7 +1618,11 @@ const demographyDistrictId = safeDemography?.demographyId;
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn btn-primary btn-sm" disabled={editLoading}>
+                  <button
+                    type="submit"
+                    className="btn btn-primary btn-sm"
+                    disabled={editLoading}
+                  >
                     Save Changes
                   </button>
                 </div>
@@ -1664,7 +1633,6 @@ const demographyDistrictId = safeDemography?.demographyId;
           </div>
         </div>
       )}
-
     </div>
   );
 };

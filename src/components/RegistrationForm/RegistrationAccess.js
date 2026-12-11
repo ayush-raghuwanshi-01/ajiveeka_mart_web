@@ -72,8 +72,10 @@ const RegistrationAccess = ({
       return;
     }
 
-    if (!/^\d{10}$/.test(mobile.trim())) {
-      toast.warning("Please enter valid 10 digit mobile number");
+    if (!/^[6-9]\d{9}$/.test(mobile.trim())) {
+      toast.warning(
+        "Please enter valid 10 digit mobile number starting with 6, 7, 8 or 9",
+      );
       return;
     }
 
