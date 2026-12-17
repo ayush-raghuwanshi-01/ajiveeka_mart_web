@@ -1,4 +1,5 @@
 import api from "./api";
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -19,12 +20,8 @@ const getUserFromStorage = () => {
   }
 };
 
-/** Normalize DataTables response */
-const normalizeResponse = (resp) => ({
-  
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalDisplayRecords ?? 0,
-});
+/** Normalize DataTables response (envelope or legacy root aaData) */
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 /**
  * Build DataTables Params for Purchase Product API

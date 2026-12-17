@@ -64,10 +64,21 @@ const updateLastActivity = () => {
     );
 
     if (res.status === 200 && res.data) {
-      // console.log("Demography API data:", res.data);
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      let payload = res.data;
+      try {
+        payload = unwrapApiResponse(res.data);
+      } catch {
+        payload = res.data;
+      }
+      // Dual-read: enveloped data or legacy bare bean
+      const demography =
+        payload && typeof payload === "object" && !("status" in payload)
+          ? payload
+          : res.data?.data ?? res.data;
 
-      setDemography(res.data);
-      localStorage.setItem("demography", JSON.stringify(res.data));
+      setDemography(demography || null);
+      localStorage.setItem("demography", JSON.stringify(demography || null));
     } else {
       // 🔹 SHG case OR empty response
       console.warn("No demography for this user (SHG case)");

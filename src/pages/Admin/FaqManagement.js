@@ -99,7 +99,9 @@ const fetchSamagraData = async () => {
     setLoading(true);
     try {
       const res = await api.get(`${BASE_PATH}/faqsall`);
-      setFaqs(Array.isArray(res.data) ? res.data : []);
+      const { unwrapApiResponse } = await import("../../utils/apiResponse");
+      const payload = unwrapApiResponse(res.data);
+      setFaqs(Array.isArray(payload) ? payload : Array.isArray(res.data) ? res.data : []);
     } catch (e) {
       console.error("Failed to fetch FAQs", e);
     } finally {
@@ -178,17 +180,18 @@ const fetchSamagraData = async () => {
 
     setSubmitting(true);
     try {
-      if (isEditing) {
-        await api.put(`${BASE_PATH}/faqs/${model.id}`, model);
-        triggerAlert("FAQ updated successfully!");
-      } else {
-        await api.post(`${BASE_PATH}/faqs`, model);
-        triggerAlert("FAQ added successfully!");
+      const res = isEditing
+        ? await api.put(`${BASE_PATH}/faqs/${model.id}`, model)
+        : await api.post(`${BASE_PATH}/faqs`, model);
+      if (res.data?.status === false) {
+        triggerAlert(res.data?.message || "Error saving FAQ", "danger");
+        return;
       }
+      triggerAlert(res.data?.message || (isEditing ? "FAQ updated successfully!" : "FAQ added successfully!"));
       resetForm();
       fetchFaqs();
     } catch (e) {
-      triggerAlert("Error saving data. Check server connection.", "danger");
+      triggerAlert(e?.response?.data?.message || "Error saving data. Check server connection.", "danger");
     } finally {
       setSubmitting(false);
     }
@@ -221,11 +224,15 @@ const fetchSamagraData = async () => {
     if (!result.isConfirmed) return;
 
     try {
-      await api.delete(`${BASE_PATH}/faqs/${id}`);
-      triggerAlert("FAQ deleted successfully!", "warning");
+      const res = await api.delete(`${BASE_PATH}/faqs/${id}`);
+      if (res.data?.status === false) {
+        triggerAlert(res.data?.message || "Delete failed", "danger");
+        return;
+      }
+      triggerAlert(res.data?.message || "FAQ deleted successfully!", "warning");
       fetchFaqs();
     } catch (e) {
-      triggerAlert("Delete failed", "danger");
+      triggerAlert(e?.response?.data?.message || "Delete failed", "danger");
     }
   };
 

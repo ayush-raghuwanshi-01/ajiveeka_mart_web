@@ -147,24 +147,16 @@ const DisbursementReport = () => {
   useEffect(() => {
     const loadFy = async () => {
       const fyList = await fetchFinancialYears();
-
+      // Disbursement API expects transformed year string, not numeric fy id
       const disbursementFyList = (fyList || []).map((fy) => {
-        const year = getDisbursementFinancialYear(fy.value);
-
+        const year = getDisbursementFinancialYear(fy.year || fy.label || "");
         return {
-          label: year,
-          value: year,
+          label: year || fy.label,
+          value: year || fy.label,
         };
       });
-
       setFinancialYears(disbursementFyList);
-
-      // Default select first FY
-      if (disbursementFyList.length > 0) {
-        setFilterFy(disbursementFyList[0].value);
-      }
     };
-
     loadFy();
   }, []);
 

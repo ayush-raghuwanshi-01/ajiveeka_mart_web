@@ -10,6 +10,12 @@ import { FaEye, FaEyeSlash } from "react-icons/fa";
 import { toast } from "react-toastify";
 import { sanitizeText } from "../../utils/security";
 import Swal from "sweetalert2";
+import {
+  STRONG_PASSWORD_REGEX,
+  STRONG_PASSWORD_MESSAGE,
+  OTP_4_TO_6_REGEX,
+  rejectPasswordSameAsIdentifiers,
+} from "../../utils/validationConstants";
 
 
 export default function ChangePassword() {
@@ -149,8 +155,8 @@ export default function ChangePassword() {
 
     //  PHASE 2: OTP verification + password change
 
-    if (!otp.trim()) {
-      toast.error("Please enter OTP");
+    if (!otp.trim() || !OTP_4_TO_6_REGEX.test(otp.trim())) {
+      toast.error("Please enter a valid OTP (4–6 digits)");
       return;
     }
 
@@ -249,9 +255,6 @@ export default function ChangePassword() {
                 confirmPassword: false,
               });
 
-              const strongPasswordRegex =
-                /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+=<>?/{ }[\]~]).{8,}$/;
-
               if (!oldPassword.trim()) {
                 setMessage("Old Password cannot be blank!");
                 setVariant("danger");
@@ -265,11 +268,28 @@ export default function ChangePassword() {
                 return;
 
               }
-              if (!strongPasswordRegex.test(newPassword)) {
-                setMessage("Password must be at least 8 characters long, include uppercase, lowercase, number, and special character!");
+              if (!STRONG_PASSWORD_REGEX.test(newPassword)) {
+                setMessage(STRONG_PASSWORD_MESSAGE);
                 setVariant("danger")
                 setErrors({ newPassword: true });
 
+                return;
+              }
+
+              if (newPassword === oldPassword) {
+                setMessage("New Password must be different from Old Password!");
+                setVariant("danger");
+                setErrors({ newPassword: true });
+                return;
+              }
+
+              const sameIdErr = rejectPasswordSameAsIdentifiers(newPassword, {
+                mobile: user?.mobileNo || user?.username,
+              });
+              if (sameIdErr) {
+                setMessage(sameIdErr);
+                setVariant("danger");
+                setErrors({ newPassword: true });
                 return;
               }
 
@@ -320,6 +340,7 @@ export default function ChangePassword() {
                       }}
                       autoComplete="current-password"
                       required
+                      maxLength={128}
                     />
                     <Button
                       variant="link"
@@ -348,6 +369,7 @@ export default function ChangePassword() {
                         setNewPassword(e.target.value);
                         setErrors((p) => ({ ...p, newPassword: false }))
                       }}
+                      maxLength={128}
                       required
                     />
                     <Button
@@ -374,6 +396,7 @@ export default function ChangePassword() {
                         setConfirmPassword(e.target.value);
                         setErrors((p) => ({ ...p, confirmPassword: false }));
                       }}
+                      maxLength={128}
                       required
                     />
                     <Button

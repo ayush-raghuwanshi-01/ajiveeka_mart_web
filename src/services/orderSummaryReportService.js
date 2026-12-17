@@ -1,4 +1,5 @@
 import api from "./api";
+import { unwrapPageData } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -94,20 +95,24 @@ export const fetchOrderSummaryReport = async ({
     ...(orderStatus ? { orderStatus } : {}),
     ...(orderId ? { orderId } : {}),
     ...(orderNumber ? { search: orderNumber } : {}),
-    ...(fyId ? { fyId } : {}), // <-- pass fyId to backend
+    ...(fyId !== null &&
+    fyId !== undefined &&
+    fyId !== "" &&
+    Number.isFinite(Number(fyId))
+      ? { fyId: Number(fyId) }
+      : {}),
   };
 
   try {
-    const { data = {} } = await api.get(API_ORDER_SUMMARY, {
+    const { data: body } = await api.get(API_ORDER_SUMMARY, {
       params,
       withCredentials: true,
     });
+    const page = unwrapPageData(body);
 
     return {
-      list: Array.isArray(data.content)
-        ? data.content.map(normalizeOrderSummaryRow)
-        : [],
-      totalRecords: data.totalElements ?? 0,
+      list: page.content.map(normalizeOrderSummaryRow),
+      totalRecords: page.totalElements ?? 0,
     };
   } catch (err) {
     console.error("Fetch Order Summary Error:", err);

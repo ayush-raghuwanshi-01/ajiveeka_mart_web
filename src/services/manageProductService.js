@@ -1,4 +1,5 @@
 import api from "./api";
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -18,10 +19,7 @@ const SORT_FIELD_MAP = {
 };
 
 /** Normalize DataTables response */
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalRecords ?? resp.iTotalDisplayRecords ?? 0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 /** Build API params */
 const buildParams = ({
@@ -80,8 +78,12 @@ export const saveProduct = async (productData) => {
       },
     });
 
-    // Return the data object directly
-    return response.data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(response.data);
+    if (!result.ok) {
+      return Promise.reject({ errorMessage: result.message, message: result.message });
+    }
+    return { ...response.data, successMessage: result.message, status: true };
   } catch (error) {
     console.error("Error saving product:", error);
 
@@ -103,8 +105,12 @@ export const editProduct = async (productData) => {
       },
     });
 
-   
-    return response.data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(response.data);
+    if (!result.ok) {
+      return Promise.reject({ errorMessage: result.message, message: result.message });
+    }
+    return { ...response.data, successMessage: result.message, status: true };
   } catch (error) {
     console.error("Error editing product:", error);
 
@@ -118,23 +124,20 @@ export const editProduct = async (productData) => {
 
 
 export const fetchProduct = async (id) => {
-  console.log('fetchProduct',id);
-  //  if (!id) throw new Error("Category ID is required");
-
   try {
-    // const id = Number(id);
-    // if (isNaN(id)) throw new Error("Category ID must be a number");
-
     const { data } = await api.get(
       `${API_FETCH_PRODUCT}/${id}`,
       { withCredentials: true }
     );
-
-    console.log("Subcategories fetched:", data);
-    return data ?? [];
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    try {
+      return unwrapApiResponse(data) ?? data;
+    } catch {
+      return data;
+    }
   } catch (err) {
-    console.error("Fetch Activity Subcategories Error", err);
-    return [];
+    console.error("Fetch product error", err);
+    return null;
   }
 };
 

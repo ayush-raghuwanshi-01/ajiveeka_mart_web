@@ -27,7 +27,8 @@ export const getUserDetails = async () => {
     const { data } = await api.get(DEPARTMENT_USER_DETAILS, {
       withCredentials: true,
     });
-    return data;
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    return unwrapApiResponse(data);
   } catch (err) {
     console.error("Get Profile Error", err);
     throw err?.response?.data ?? err?.message ?? err;
@@ -36,12 +37,17 @@ export const getUserDetails = async () => {
 
 export const saveProfile = async (userData) => {
   try {
-    console.log('userdata for save ', userData)
+    console.log("userdata for save ", userData);
     const { data } = await api.post(UPDATE_DEPARTMENT_USER_PROFILE, userData, {
       headers: { "Content-Type": "application/json" },
       withCredentials: true,
     });
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     console.error("Add Department User Error", err);
     throw err?.response?.data ?? err?.message ?? err;
@@ -63,12 +69,16 @@ export const getSHGDetails = async (shgId) => {
     console.log("API Response >>>>", res);
     console.log("Response Data >>>>", res.data);
 
-    // Validate backend response structure
-    if (res.data?.status !== "success") {
-      throw new Error(res.data?.message || "Failed to fetch SHG details");
+    const { unwrapApiResponse, normalizeMutationResponse } = await import(
+      "../utils/apiResponse"
+    );
+    // Dual-read: boolean ApiResponse or legacy status:"success"
+    if (res.data?.status === true || ("data" in (res.data || {}) && typeof res.data.status === "boolean")) {
+      return unwrapApiResponse(res.data);
     }
-
-    // Return only the SHG data object
+    if (res.data?.status !== "success") {
+      throw new Error(res.data?.message || res.data?.errorMessage || "Failed to fetch SHG details");
+    }
     return res.data.data;
 
   } catch (err) {
@@ -91,15 +101,21 @@ export const updateSHGProfile = async (form) => {
       withCredentials: true,
     });
 
-    // Check backend response status
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    // Dual-read: boolean ApiResponse or legacy status:"success"
+    if (typeof res.data?.status === "boolean") {
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        throw new Error(result.message || "SHG update failed");
+      }
+      return { successMessage: result.message, status: "success" };
+    }
     if (res.data?.status !== "success") {
       throw new Error(res.data?.errorMessage || "SHG update failed");
     }
-
-    // Return whole response for UI handling
     return {
       successMessage: res.data.successMessage,
-      status: res.data.status
+      status: res.data.status,
     };
 
   } catch (err) {
@@ -127,11 +143,9 @@ export const getCustomerDetails = async (userId) => {
       withCredentials: true,
     });
 
-    // Validate backend response structure
-    if (res.data?.status !== "success") {
-      throw new Error(res.data?.errorMessage || "Failed to fetch SHG details");
+    if (res.data?.status !== true) {
+      throw new Error(res.data?.message || "Failed to fetch customer details");
     }
-    // Return only the customer data object
     return res.data.data;
 
   } catch (err) {
@@ -151,7 +165,12 @@ export const updateCustomerProfile = async (formData) => {
       headers: { "Content-Type": "application/json" },
       withCredentials: true,
     });
-    return data;
+    return {
+      ...data,
+      status: data?.status === true ? "success" : "error",
+      successMessage: data?.message,
+      errorMessage: data?.status === false ? data?.message : undefined,
+    };
   } catch (err) {
     console.error("customer User Error", err);
     throw err?.response?.data ?? err?.message ?? err;
@@ -162,17 +181,20 @@ export const updateCustomerProfile = async (formData) => {
 
 export const fetchDistrict = async () => {
   try {
-
-    const endpoint = 'department/fetchDistrictDemography';
+    const endpoint = "department/fetchDistrictDemography";
     const fullURL = `${process.env.REACT_APP_API_URL}/${endpoint}`;
     const response = await api.get(fullURL);
-    if (response.data.aaData) {
-      return response.data.aaData;
+    const { unwrapApiResponse, unwrapDataTable } = await import("../utils/apiResponse");
+    try {
+      const payload = unwrapApiResponse(response.data);
+      if (Array.isArray(payload)) return payload;
+    } catch {
+      // fall through
     }
+    return unwrapDataTable(response.data).aaData || [];
   } catch (error) {
     console.error("Error fetching districts:", error);
-  } finally {
-    
+    return [];
   }
 };
 export const lookupPincode = async (pin) => {

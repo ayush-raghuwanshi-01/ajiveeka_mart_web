@@ -247,7 +247,8 @@ function AddInventoryList() {
 
         try {
           const res = await api.get(`/api/inventory/pmsId/${pmsId}`);
-          map[pmsId] = res.data === true;
+          const { unwrapApiResponse } = await import("../../utils/apiResponse");
+          map[pmsId] = unwrapApiResponse(res.data) === true;
         } catch (e) {
           console.error("PMS check failed for", pmsId, e);
           map[pmsId] = false; // safe default
@@ -262,8 +263,10 @@ function AddInventoryList() {
     const fetchDistricts = async () => {
       try {
         const response = await api.get(reactapp);
-        if (response.data && Array.isArray(response.data.aaData)) {
-          const mappedDistricts = response.data.aaData.map((item) => ({
+        const { unwrapDataTable } = await import("../../utils/apiResponse");
+        const aaData = unwrapDataTable(response.data).aaData;
+        if (Array.isArray(aaData)) {
+          const mappedDistricts = aaData.map((item) => ({
             districtId: item.demoGraphyId,
             districtName: item.demoGraphyNameEnglish,
           }));

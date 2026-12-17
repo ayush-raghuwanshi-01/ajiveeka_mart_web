@@ -1,5 +1,6 @@
 // src/services/categoryService.js
 import axios from "axios";
+import { unwrapApiResponse } from "../utils/apiResponse";
 
 const API_URL = `${process.env.REACT_APP_API_URL}/mpmart/`;
 
@@ -16,7 +17,8 @@ export const getCategories = async () => {
 
   fetchPromise = axios.get(API_URL + `fetchCategoriesWithChild`)
     .then(response => {
-      cachedCategories = response.data;
+      const payload = unwrapApiResponse(response.data);
+      cachedCategories = Array.isArray(payload) ? payload : response.data;
       fetchPromise = null;
       return cachedCategories;
     })

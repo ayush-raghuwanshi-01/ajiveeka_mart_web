@@ -34,7 +34,8 @@ const OdopDemography = () => {
       setLoading(true);
       const res = await fetch(`${BASE_URL}/mpmart/fetchOdopData`);
       const json = await res.json();
-      setData(json || []);
+      const list = Array.isArray(json?.data) ? json.data : Array.isArray(json) ? json : [];
+      setData(list);
     } catch (e) {
       console.error("Failed to load ODOP data", e);
     } finally {

@@ -107,7 +107,12 @@ setError(null);
   { withCredentials: true }
 );
 
-      const data = res.data;
+      // dual-read: ApiResponse.data or legacy bare DTO
+      const body = res.data;
+      const data =
+        body && typeof body === "object" && "status" in body
+          ? body.data || {}
+          : body || {};
 
       /* ===== Summary Cards ===== */
       setTotalSale(data.totalSaleAmount || 0);

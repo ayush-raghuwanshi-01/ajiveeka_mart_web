@@ -1,4 +1,5 @@
 import api from "./api";
+import { unwrapPageData } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -37,22 +38,24 @@ export const fetchInventorySummaryReport = async ({
     ...(shgName ? { shgName } : {}),
     ...(warehouseFilter ? { warehouseFilter } : {}),
     ...(warehouseId ? { warehouseId } : {}),
-    ...(fyId !== null && fyId !== undefined
-  ? { fyId: Number(fyId) }
-  : {}) // ✅ SEND TO BACKEND
+    ...(fyId !== null &&
+    fyId !== undefined &&
+    fyId !== "" &&
+    Number.isFinite(Number(fyId))
+      ? { fyId: Number(fyId) }
+      : {}),
   };
 
   try {
-    const { data = {} } = await api.get(API_INVENTORY_SUMMARY, {
+    const { data: body } = await api.get(API_INVENTORY_SUMMARY, {
       params,
       withCredentials: true,
     });
+    const page = unwrapPageData(body);
 
     return {
-      list: Array.isArray(data.content)
-        ? data.content
-        : [],
-      totalRecords: data.totalElements ?? 0,
+      list: page.content,
+      totalRecords: page.totalElements ?? 0,
     };
   } catch (err) {
     console.error("Fetch Inventory Summary Report Error:", err);
@@ -69,20 +72,4 @@ export const fetchAllInventorySummaryForExport = async (options = {}) => {
   });
   return res.list;
 };
-const API_FINANCIAL_YEARS = `${BASE}/api/financial-year/list`;
-
-export const fetchFinancialYears = async () => {
-  try {
-    const { data = [] } = await api.get(API_FINANCIAL_YEARS, {
-      withCredentials: true,
-    });
-
-    return data.map((fy) => ({
-      label: fy.yearLabel,   // e.g. 2025-26
-      value: fy.id,          // actual DB id
-    }));
-  } catch (err) {
-    console.error("Fetch FY list error:", err);
-    return [];
-  }
-};
+export { fetchFinancialYears } from "./shgRegistrationReportService";

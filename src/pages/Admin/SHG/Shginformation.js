@@ -209,8 +209,9 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
         .get("/department/fetchDistrictDemography", {
           withCredentials: true,
         })
-        .then((res) => {
-          const districts = res.data?.aaData || [];
+        .then(async (res) => {
+          const { unwrapDataTable } = await import("../../../utils/apiResponse");
+          const districts = unwrapDataTable(res.data).aaData;
 
           setDistrictList(
             districts.map((d) => ({
@@ -235,8 +236,9 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
         .get(`/department/fetchBlockByDistrictSRLM/${districtId}`, {
           withCredentials: true,
         })
-        .then((res) => {
-          const blocks = res.data?.aaData || [];
+        .then(async (res) => {
+          const { unwrapDataTable } = await import("../../../utils/apiResponse");
+          const blocks = unwrapDataTable(res.data).aaData;
 
           setBlockList(
             blocks.map((b) => ({
@@ -304,8 +306,9 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
       .get(`/department/fetchBlockByDistrictSRLM/${filterDistrict}`, {
         withCredentials: true,
       })
-      .then((res) => {
-        const blocks = res.data?.aaData || [];
+      .then(async (res) => {
+        const { unwrapDataTable } = await import("../../../utils/apiResponse");
+        const blocks = unwrapDataTable(res.data).aaData;
 
         setBlockList(
           blocks.map((b) => ({
@@ -500,9 +503,11 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
                 withCredentials: true
               }
             )
-            .then((res) => {
-              const blocks =
-                res.data?.aaData || [];
+            .then(async (res) => {
+              const { unwrapDataTable } = await import(
+                "../../../utils/apiResponse"
+              );
+              const blocks = unwrapDataTable(res.data).aaData;
 
               setBlockList(
                 blocks.map((b) => ({
@@ -596,28 +601,40 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
         withCredentials: true,
       });
 
-      const response = res.data || {};
+      const { unwrapApiResponse, unwrapDataTable } = await import(
+        "../../../utils/apiResponse"
+      );
+      const response =
+        res.data?.status === true
+          ? unwrapApiResponse(res.data) || {}
+          : res.data || {};
 
       // ========================================================
-      // SERVER DATA
+      // SERVER DATA (content / aaData / shgList dual-read)
       // ========================================================
 
-      const list = Array.isArray(response.aaData) ? response.aaData : [];
+      const table = unwrapDataTable(
+        res.data?.status === true ? res.data : { status: true, data: response },
+      );
+      const list = Array.isArray(table.aaData)
+        ? table.aaData
+        : Array.isArray(response.shgList)
+          ? response.shgList
+          : [];
 
       setData(list);
       setFilteredData(list);
-      console.log("API Response:", res.data);
-      console.log("SHG Records:", list);
-      console.log("Block Officer:", list[0]?.blockOfficerName);
-      console.log("District Officer:", list[0]?.districtOfficerName);
-      console.log("First SHG full object:", list[0]);
 
       // ========================================================
       // TOTAL RECORDS
       // ========================================================
 
       const total = Number(
-        response.iTotalDisplayRecords ?? response.iTotalRecords ?? 0,
+        table.totalElements ??
+          response.totalElements ??
+          response.iTotalDisplayRecords ??
+          response.iTotalRecords ??
+          0,
       );
 
       setTotalRecords(total);
@@ -638,8 +655,11 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
             .get(`/department/fetchBlockByDistrictSRLM/${districtIdFromSHG}`, {
               withCredentials: true,
             })
-            .then((blockRes) => {
-              const blocks = blockRes.data?.aaData || [];
+            .then(async (blockRes) => {
+              const { unwrapDataTable } = await import(
+                "../../../utils/apiResponse"
+              );
+              const blocks = unwrapDataTable(blockRes.data).aaData;
 
               setBlockList(
                 blocks.map((b) => ({
@@ -952,7 +972,8 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
         withCredentials: true,
       });
 
-      const list = Array.isArray(res.data?.aaData) ? res.data.aaData : [];
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const list = unwrapDataTable(res.data).aaData;
 
       return list.map((row) => ({
         ...row,
@@ -1072,9 +1093,16 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
       `&decision=${decision}`;
 
     try {
-      await api.get(url, {
+      const updateRes = await api.get(url, {
         withCredentials: true,
       });
+      const { normalizeMutationResponse } = await import(
+        "../../../utils/apiResponse"
+      );
+      const mutationResult = normalizeMutationResponse(updateRes.data);
+      if (!mutationResult.ok) {
+        throw new Error(mutationResult.message || "SHG update failed");
+      }
 
       // ======================================================
       // STATE USER + APPROVE
@@ -1451,11 +1479,25 @@ const [selectedSHGRow, setSelectedSHGRow] = useState(null);
                               },
                             );
 
-                            console.log("Member API Response:", res.data);
-
-                            const memberData = Array.isArray(res.data)
-                              ? res.data
-                              : res.data?.memberList || [];
+                            const { unwrapApiResponse } = await import(
+                              "../../../utils/apiResponse"
+                            );
+                            // dual-read: envelope.data[] or legacy bare array
+                            let memberData = [];
+                            try {
+                              const payload = unwrapApiResponse(res.data);
+                              if (Array.isArray(payload)) {
+                                memberData = payload;
+                              } else if (payload?.memberList) {
+                                memberData = payload.memberList;
+                              } else if (Array.isArray(res.data)) {
+                                memberData = res.data;
+                              }
+                            } catch {
+                              memberData = Array.isArray(res.data)
+                                ? res.data
+                                : res.data?.memberList || [];
+                            }
 
                             if (memberData.length === 0) {
                               alert("No member data found for this SHG.");

@@ -31,11 +31,8 @@ function TrendingProducts() {
         params: { page: 0, size: 8, forStorefront: true },
       });
 
-      console.log("response: ", response.data.content)
-
-      //const apiProducts = response.data?.content || [];
-
-      const apiProducts = response.data?.content || [];
+      const { unwrapPageContent } = await import("../utils/apiResponse");
+      const apiProducts = unwrapPageContent(response.data);
 
       // const enabledProducts = apiProducts.filter(
       //   (item) => item.isEnabled === "Active"

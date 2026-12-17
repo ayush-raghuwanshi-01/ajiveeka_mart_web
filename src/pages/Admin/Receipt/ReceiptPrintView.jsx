@@ -24,7 +24,12 @@ export default function ReceiptPrintView() {
         try {
             const res = await api.get(`${API_URL}/api/receipt/getReceipt/${receiptNo}`);
             console.log("res ::", res);
-            setReceipt(res.data || []);
+            const body = res.data;
+            const payload =
+              body && typeof body === "object" && "status" in body
+                ? body.data
+                : body;
+            setReceipt(Array.isArray(payload) ? payload : payload || []);
         } catch (e) {
             console.error("Receipt fetch failed", e);
         }

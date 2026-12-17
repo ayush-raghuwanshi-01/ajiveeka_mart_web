@@ -61,4 +61,13 @@ api.interceptors.response.use(
   }
 );
 
+export {
+  unwrapApiResponse,
+  unwrapPageContent,
+  unwrapPageData,
+  unwrapDataTable,
+  normalizeAdminList,
+  isApiSuccess,
+} from "../utils/apiResponse";
+
 export default api;

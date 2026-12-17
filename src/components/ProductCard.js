@@ -8,6 +8,7 @@ import {
   FaEye,
   FaChevronLeft,
   FaChevronRight,
+  FaUsers,
 } from "react-icons/fa";
 import { useNavigate } from "react-router-dom";
 import "./ProductCard.css";
@@ -21,6 +22,11 @@ import WishlistHeartButton from "./WishlistHeartButton";
 import { useTranslation } from "react-i18next";
 import Swal from "sweetalert2";
 import api from "../services/api";
+import {
+  getAmazonSearchUrl,
+  getFlipkartSearchUrl,
+  openMarketplaceSearch,
+} from "../utils/marketplaceLinks";
 const API_BASE_URL = process.env.REACT_APP_API_URL;
 const IMAGE_BASE_URL = process.env.REACT_APP_IMAGE_URL;
 const DEFAULT_IMG = `${process.env.REACT_APP_IMAGE_BASE_URL}/images/no-image-available.png`;
@@ -46,6 +52,8 @@ function ProductCard({
    images = [],    // ✅ NEW: multiple images support
   rating = 0,
   reviews = 0,
+  shgGroupName,
+  districtName,
   onAddToCart,
   className = "",
 }) {
@@ -413,6 +421,15 @@ console.log("data::",data)
             {name}
           </Card.Title>
 
+          {(shgGroupName || districtName) && (
+            <div className="product-shg-chip" title={[shgGroupName, districtName].filter(Boolean).join(" · ")}>
+              <FaUsers size={11} style={{ flexShrink: 0, color: "#1a7a4a" }} />
+              {shgGroupName && <span className="product-shg-chip-name">{shgGroupName}</span>}
+              {shgGroupName && districtName && <span className="product-shg-chip-sep">·</span>}
+              {districtName && <span className="product-shg-chip-dist">{districtName}</span>}
+            </div>
+          )}
+
          <div className="d-flex align-items-center mb-2 small">
   {renderStars()}
 
@@ -439,6 +456,31 @@ console.log("data::",data)
               ) : null}
              </div>
              )}
+
+          <div className="product-mkt-chips">
+            <button
+              type="button"
+              className="product-mkt-chip amazon"
+              onClick={(e) => {
+                e.stopPropagation();
+                openMarketplaceSearch(getAmazonSearchUrl(name));
+              }}
+            >
+              <span className="product-mkt-chip-mark" aria-hidden="true">a</span>
+              Amazon
+            </button>
+            <button
+              type="button"
+              className="product-mkt-chip flipkart"
+              onClick={(e) => {
+                e.stopPropagation();
+                openMarketplaceSearch(getFlipkartSearchUrl(name));
+              }}
+            >
+              <span className="product-mkt-chip-mark" aria-hidden="true">ƒ</span>
+              Flipkart
+            </button>
+          </div>
 
           <div className="mt-auto d-flex justify-content-between align-items-center">
             {/* <span className="fw-bold text-dark price-text">{price}</span> */}

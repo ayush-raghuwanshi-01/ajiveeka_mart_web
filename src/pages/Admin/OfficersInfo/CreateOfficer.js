@@ -72,7 +72,8 @@ function CreateOfficer() {
     (async () => {
       try {
         const res = await api.get(`${API_BASE}/api/warehouses`);
-        setWarehouseList(res.data.content || []);
+        const { unwrapPageData } = await import("../../../utils/apiResponse");
+        setWarehouseList(unwrapPageData(res.data).content);
       } catch (e) {
         console.error("Failed to load warehouses", e);
         setWarehouseList([]);
@@ -129,11 +130,13 @@ function CreateOfficer() {
         return;
       }
       const data = await res.json();
-      if (!data.aaData || !Array.isArray(data.aaData)) {
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const blocks = unwrapDataTable(data).aaData;
+      if (!blocks.length) {
         setBlocks([]);
         return;
       }
-      const blocksOptions = data.aaData.map((b) => ({
+      const blocksOptions = blocks.map((b) => ({
         value: b.demoGraphyId,
         label: b.demoGraphyNameEnglish,
       }));
@@ -199,15 +202,10 @@ function CreateOfficer() {
           ? ""
           : "Please enter a valid email address.";
       }
-      case "mobile": {
-        const mobileValue = value.trim();
-        if (!mobileValue) return "Please enter mobile number.";
-        if (!/^[6-9]/.test(mobileValue))
-          return "Mobile number must start with 6, 7, 8 or 9.";
-        if (mobileValue.length !== 10)
-          return "Mobile number must be exactly 10 digits.";
-        return "";
-      }
+      case "mobile":
+        return /^[6-9]\d{9}$/.test(value.trim())
+          ? ""
+          : "Please enter a valid 10-digit mobile number.";
       case "district":
         // Only validate district if dropdown is visible (means user is NOT district type)
         if (!isDistrict) return value ? "" : "Please select a district.";
@@ -342,13 +340,13 @@ function CreateOfficer() {
       office:
         userType === "department" || userType === "warehouse"
           ? {
-              officeId: Number(selectedOffice?.value),
-              demographyId:
-                userType === "warehouse"
-                  ? 15 // Madhya Pradesh state demography id
-                  : departmentDemoId,
-              subDepartmentId: 2,
-            }
+            officeId: Number(selectedOffice?.value),
+            demographyId:
+              userType === "warehouse"
+                ? 15 // Madhya Pradesh state demography id
+                : departmentDemoId,
+            subDepartmentId: 2,
+          }
           : null,
     };
 
@@ -417,6 +415,7 @@ function CreateOfficer() {
       }, 2000);
 
       navigate("/admin/viewMyDepartmentUser");
+
     } catch (err) {
       console.log("Error object:", err);
 
@@ -431,6 +430,7 @@ function CreateOfficer() {
       setServerVariant("danger");
       setSubmitted(false);
     }
+
   };
 
   return (

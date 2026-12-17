@@ -38,11 +38,20 @@ const Sidebar = ({ isSidebarOpen, setIsSidebarOpen }) => {
 
   useEffect(() => {
     api.get(`${process.env.REACT_APP_API_URL}/api/nav/sidebar`)
-      .then((data) => {
-        if (data.data.status === "SUCCESS") {
-          setMenus(data.data.menus);
-          setSubmenus(data.data.submenus);
+      .then((res) => {
+        const body = res.data || {};
+        // Dual-read: ApiResponse {status:true,data:{menus}} or legacy {status:"SUCCESS",menus}
+        let menusPayload = null;
+        let submenusPayload = null;
+        if (body.status === true && body.data && typeof body.data === "object") {
+          menusPayload = body.data.menus;
+          submenusPayload = body.data.submenus;
+        } else if (body.status === "SUCCESS") {
+          menusPayload = body.menus;
+          submenusPayload = body.submenus;
         }
+        if (Array.isArray(menusPayload)) setMenus(menusPayload);
+        if (Array.isArray(submenusPayload)) setSubmenus(submenusPayload);
         setLoading(false);
       })
       .catch((err) => {

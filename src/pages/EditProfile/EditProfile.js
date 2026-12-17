@@ -23,9 +23,19 @@ import { AuthContext } from "../../context/AuthContext";
 import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { unwrapPincodeLookup } from "../../utils/apiResponse";
+import {
+  NAME_PERSON_REGEX,
+  ADDRESS_REGEX,
+  INDIAN_MOBILE_REGEX,
+  PINCODE_REGEX,
+} from "../../utils/validationConstants";
+
+const EMAIL_REGEX = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,}$/;
+
 export default function EditProfile() {
-  const nameRegex = /^[A-Za-z\s.-]+$/;
-  const addressRegex = /^[A-Za-z0-9\s,.-]+$/;
+  const nameRegex = NAME_PERSON_REGEX;
+  const addressRegex = ADDRESS_REGEX;
 
   const [form, setForm] = useState({
     customerId: null,
@@ -38,8 +48,8 @@ export default function EditProfile() {
     shgGroupName: "",
     firstName: "",
     lastName: "",
-    gender: "",
-    dob: "",
+    gender: "",      
+    dob: "", 
     address: {
       permanent: {
         state: "",
@@ -68,6 +78,8 @@ export default function EditProfile() {
   const [serverVariant, setServerVariant] = useState("success");
   const [sameAsPresent, setSameAsPresent] = useState(false);
 
+
+
   // ✅ pincode lookup states
   const [presentPostOffices, setPresentPostOffices] = useState([]);
   const [permanentPostOffices, setPermanentPostOffices] = useState([]);
@@ -78,6 +90,9 @@ export default function EditProfile() {
   const { user } = useContext(AuthContext);
   const role = user?.role;
 
+
+
+
   // ===================== FETCH ON LOAD =====================
   useEffect(() => {
     if (role === "ROLE_DEPARTMENT" || role === "ROLE_WAREHOUSE") {
@@ -85,9 +100,11 @@ export default function EditProfile() {
     } else if (role === "ROLE_SHG") {
       const shgId = user?.username?.replace(/\D/g, "");
       fetchSHGDetails(shgId);
-    } else if (role === "ROLE_CUSTOMER") {
-      fetchCustomerDetails(user?.userId);
-    }
+    } 
+    
+    else if (role === "ROLE_CUSTOMER") {
+  fetchCustomerDetails(user?.userId);
+}
   }, [role, user?.id]);
 
   const fetchOnLoad = async () => {
@@ -185,8 +202,8 @@ export default function EditProfile() {
         lastName: customerData.lastName || "",
         mobileNo: customerData.mobile || "",
         email: customerData.email || "",
-        gender: customerData.gender || "",
-        dob: customerData.dob || "",
+        gender: customerData.gender || "",       
+        dob: customerData.dob || "",  
         address: {
           present: {
             state: present.state || "", // stateId
@@ -240,22 +257,21 @@ export default function EditProfile() {
 
       if (field === "mobileNo") {
         if (!value) updated.mobileNo = "Mobile is required";
-        else if (!/^[6-9]\d{9}$/.test(value))
+        else if (!INDIAN_MOBILE_REGEX.test(value))
           updated.mobileNo =
             "Mobile must be 10 digits starting with 6, 7, 8 or 9";
         else delete updated.mobileNo;
       }
 
       if (field === "alternateMobileNo") {
-        if (value && !/^[6-9]\d{9}$/.test(value))
+        if (value && !INDIAN_MOBILE_REGEX.test(value))
           updated.alternateMobileNo =
             "Alternate mobile must be 10 digits starting with 6, 7, 8 or 9";
         else delete updated.alternateMobileNo;
       }
 
       if (field === "email") {
-        const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,}$/;
-        if (value && !emailRegex.test(value))
+        if (value && (value.length > 254 || !EMAIL_REGEX.test(value)))
           updated.email = "Invalid email format";
         else delete updated.email;
       }
@@ -264,8 +280,11 @@ export default function EditProfile() {
         if (!value.trim())
           updated[field] =
             `${field === "name" ? "Name" : "Designation"} is required`;
+        else if (value.trim().length < 2 || value.trim().length > 50)
+          updated[field] = "Must be between 2 and 50 characters";
         else if (!nameRegex.test(value))
-          updated[field] = "Only letters, spaces, dots and hyphens allowed";
+          updated[field] =
+            "Only letters, spaces, dots, apostrophes and hyphens allowed";
         else delete updated[field];
       }
 
@@ -287,12 +306,14 @@ export default function EditProfile() {
       const updated = { ...prev };
       const key = `${type}Address`;
 
-      if (!value.trim())
+      const trimmed = value.trim();
+      if (!trimmed)
         updated[key] =
           `${type === "permanent" ? "Permanent" : "Present"} address is required`;
+      else if (trimmed.length < 10 || trimmed.length > 250)
+        updated[key] = "Address must be between 10 and 250 characters";
       else if (!addressRegex.test(value))
-        updated[key] =
-          "Address can contain letters, numbers, spaces, commas, dots, hyphens";
+        updated[key] = "Address contains invalid characters";
       else delete updated[key];
 
       return updated;
@@ -352,21 +373,22 @@ export default function EditProfile() {
         ? setIsPresentPinLoading(true)
         : setIsPermanentPinLoading(true);
 
-      const data = await lookupPincode(pin); // {status, state, district, postOffices}
-      if (!data || String(data.status).toLowerCase() !== "success") {
-        toast.error(data?.message || "Invalid pincode");
+      const raw = await lookupPincode(pin);
+      const { ok, message, payload } = unwrapPincodeLookup(raw);
+      if (!ok || !payload) {
+        toast.error(message || "Invalid pincode");
         resetAddressDerived(type);
         return;
       }
 
-      const stateName = data.state || "";
-      const districtName = data.district || "";
+      const stateName = payload.state || "";
+      const districtName = payload.district || "";
 
       // districtId mapping (by district name)
       //const districtId = findDistrictIdByName(districtName);
-      const districtId = data.districtId || "";
+      const districtId = payload.districtId || "";
       // PO list
-      const poList = Array.isArray(data.postOffices) ? data.postOffices : [];
+      const poList = Array.isArray(payload.postOffices) ? payload.postOffices : [];
       if (type === "present") setPresentPostOffices(poList);
       else setPermanentPostOffices(poList);
 
@@ -451,37 +473,66 @@ export default function EditProfile() {
     const newErrors = {};
 
     if (!form.mobileNo) newErrors.mobileNo = "Mobile is required";
-    else if (!/^[6-9]\d{9}$/.test(form.mobileNo))
+    else if (!INDIAN_MOBILE_REGEX.test(form.mobileNo))
       newErrors.mobileNo =
         "Mobile must be 10 digits starting with 6, 7, 8 or 9";
 
-    if (form.email && !/\S+@\S+\.\S+/.test(form.email))
+    if (
+      form.email &&
+      (form.email.length > 254 || !EMAIL_REGEX.test(form.email))
+    )
       newErrors.email = "Email is invalid";
 
-    if (form.alternateMobileNo && !/^[6-9]\d{9}$/.test(form.alternateMobileNo))
+    if (form.alternateMobileNo && !INDIAN_MOBILE_REGEX.test(form.alternateMobileNo))
       newErrors.alternateMobileNo =
         "Alternate mobile must be 10 digits starting with 6, 7, 8 or 9";
+
+    if (role !== "ROLE_CUSTOMER") {
+      if (!String(form.name || "").trim()) newErrors.name = "Name is required";
+      else if (!nameRegex.test(form.name))
+        newErrors.name =
+          "Only letters, spaces, dots, apostrophes and hyphens allowed";
+      else if (form.name.trim().length < 2 || form.name.trim().length > 50)
+        newErrors.name = "Must be between 2 and 50 characters";
+
+      if (!String(form.designation || "").trim())
+        newErrors.designation = "Designation is required";
+      else if (!nameRegex.test(form.designation))
+        newErrors.designation =
+          "Only letters, spaces, dots, apostrophes and hyphens allowed";
+      else if (
+        form.designation.trim().length < 2 ||
+        form.designation.trim().length > 50
+      )
+        newErrors.designation = "Must be between 2 and 50 characters";
+    }
+
     if (role === "ROLE_CUSTOMER") {
       // Present
       if (!form.address.present.pinCode)
         newErrors.presentPinCode = "Present pin code is required";
-      if (String(form.address.present.pinCode).length !== 6)
-        newErrors.presentPinCode = "Present pin code must be 6 digits";
+      else if (!PINCODE_REGEX.test(String(form.address.present.pinCode).trim()))
+        newErrors.presentPinCode = "Present pin code must be a valid 6-digit pincode";
       if (!form.address.present.stateName)
         newErrors.presentState = "State will auto-fill from pincode";
       if (!form.address.present.districtName)
         newErrors.presentDistrict = "District will auto-fill from pincode";
       if (!form.address.present.postOfficeName)
         newErrors.presentPostOfficeName = "Please select Present Post Office";
-      if (!form.address.present.fullAddress.trim())
+      const presentAddr = form.address.present.fullAddress.trim();
+      if (!presentAddr)
         newErrors.presentAddress = "Present full address is required";
+      else if (presentAddr.length < 10 || presentAddr.length > 250)
+        newErrors.presentAddress = "Present address must be 10 to 250 characters";
+      else if (!addressRegex.test(form.address.present.fullAddress))
+        newErrors.presentAddress = "Address contains invalid characters";
 
       // Permanent (if not same)
       if (!sameAsPresent) {
         if (!form.address.permanent.pinCode)
           newErrors.permanentPinCode = "Permanent pin code is required";
-        if (String(form.address.permanent.pinCode).length !== 6)
-          newErrors.permanentPinCode = "Permanent pin code must be 6 digits";
+        else if (!PINCODE_REGEX.test(String(form.address.permanent.pinCode).trim()))
+          newErrors.permanentPinCode = "Permanent pin code must be a valid 6-digit pincode";
         if (!form.address.permanent.stateName)
           newErrors.permanentState = "State will auto-fill from pincode";
         if (!form.address.permanent.districtName)
@@ -489,8 +540,14 @@ export default function EditProfile() {
         if (!form.address.permanent.postOfficeName)
           newErrors.permanentPostOfficeName =
             "Please select Permanent Post Office";
-        if (!form.address.permanent.fullAddress.trim())
+        const permanentAddr = form.address.permanent.fullAddress.trim();
+        if (!permanentAddr)
           newErrors.permanentAddress = "Permanent full address is required";
+        else if (permanentAddr.length < 10 || permanentAddr.length > 250)
+          newErrors.permanentAddress =
+            "Permanent address must be 10 to 250 characters";
+        else if (!addressRegex.test(form.address.permanent.fullAddress))
+          newErrors.permanentAddress = "Address contains invalid characters";
       }
     }
 
@@ -593,10 +650,11 @@ export default function EditProfile() {
       //   setServerVariant("danger");
       // }
       if (response?.successMessage) {
+
         await Swal.fire({
           icon: "success",
           title: "Profile Updated Successfully!",
-          // text: response.successMessage || "Your profile has been updated.",
+         // text: response.successMessage || "Your profile has been updated.",
           confirmButtonColor: "#28a745",
         });
 
@@ -609,6 +667,7 @@ export default function EditProfile() {
         } else {
           navigate("/");
         }
+
       } else if (response?.errorMessage) {
         Swal.fire({
           icon: "error",
@@ -640,171 +699,132 @@ export default function EditProfile() {
 
           <Form onSubmit={handleSubmit}>
             <Row className="g-3">
+
+
+
               {/* =================== DEPARTMENT / WAREHOUSE =================== */}
-              {["ROLE_DEPARTMENT", "ROLE_WAREHOUSE"].includes(role) && (
-                <>
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Name <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        value={form.name}
-                        onChange={(e) => updateField("name", e.target.value)}
-                        isInvalid={!!errors.name}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.name}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+{["ROLE_DEPARTMENT", "ROLE_WAREHOUSE"].includes(role) && (
+  <>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Name <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          value={form.name}
+          onChange={(e) => updateField("name", e.target.value)}
+          isInvalid={!!errors.name}
+        />
+        <Form.Control.Feedback type="invalid">{errors.name}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Email <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        value={form.email}
-                        onChange={(e) => updateField("email", e.target.value)}
-                        isInvalid={!!errors.email}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.email}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Email <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          value={form.email}
+          onChange={(e) => updateField("email", e.target.value)}
+          isInvalid={!!errors.email}
+        />
+        <Form.Control.Feedback type="invalid">{errors.email}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Designation <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        value={form.designation}
-                        onChange={(e) =>
-                          updateField("designation", e.target.value)
-                        }
-                        isInvalid={!!errors.designation}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.designation}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Designation <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          value={form.designation}
+          onChange={(e) => updateField("designation", e.target.value)}
+          isInvalid={!!errors.designation}
+        />
+        <Form.Control.Feedback type="invalid">{errors.designation}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Mobile Number <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        maxLength={10}
-                        value={form.mobileNo}
-                        onChange={(e) =>
-                          updateField("mobileNo", e.target.value)
-                        }
-                        isInvalid={!!errors.mobileNo}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.mobileNo}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
-                </>
-              )}
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Mobile Number <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          maxLength={10}
+          value={form.mobileNo}
+          onChange={(e) => updateField("mobileNo", e.target.value)}
+          isInvalid={!!errors.mobileNo}
+        />
+        <Form.Control.Feedback type="invalid">{errors.mobileNo}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
+  </>
+)}
 
-              {/* ============================== SHG ============================== */}
-              {role === "ROLE_SHG" && (
-                <>
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Mobile Holder Name{" "}
-                        <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        value={form.name}
-                        onChange={(e) => updateField("name", e.target.value)}
-                        isInvalid={!!errors.name}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.name}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Mobile Holder Designation{" "}
-                        <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        value={form.designation}
-                        onChange={(e) =>
-                          updateField("designation", e.target.value)
-                        }
-                        isInvalid={!!errors.designation}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.designation}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+{/* ============================== SHG ============================== */}
+{role === "ROLE_SHG" && (
+  <>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Mobile Holder Name <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          value={form.name}
+          onChange={(e) => updateField("name", e.target.value)}
+          isInvalid={!!errors.name}
+        />
+        <Form.Control.Feedback type="invalid">{errors.name}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>
-                        Registered Mobile Number{" "}
-                        <span style={{ color: "red" }}>*</span>
-                      </Form.Label>
-                      <Form.Control
-                        maxLength={10}
-                        value={form.mobileNo}
-                        onChange={(e) =>
-                          updateField("mobileNo", e.target.value)
-                        }
-                        isInvalid={!!errors.mobileNo}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.mobileNo}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Mobile Holder Designation <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          value={form.designation}
+          onChange={(e) => updateField("designation", e.target.value)}
+          isInvalid={!!errors.designation}
+        />
+        <Form.Control.Feedback type="invalid">{errors.designation}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>Alternate Mobile Number</Form.Label>
-                      <Form.Control
-                        maxLength={10}
-                        value={form.alternateMobileNo}
-                        onChange={(e) =>
-                          updateField("alternateMobileNo", e.target.value)
-                        }
-                        isInvalid={!!errors.alternateMobileNo}
-                      />
-                      <Form.Control.Feedback type="invalid">
-                        {errors.alternateMobileNo}
-                      </Form.Control.Feedback>
-                    </Form.Group>
-                  </Col>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Registered Mobile Number <span style={{ color: 'red' }}>*</span></Form.Label>
+        <Form.Control
+          maxLength={10}
+          value={form.mobileNo}
+          onChange={(e) => updateField("mobileNo", e.target.value)}
+          isInvalid={!!errors.mobileNo}
+        />
+        <Form.Control.Feedback type="invalid">{errors.mobileNo}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>SHG Group Code</Form.Label>
-                      <Form.Control value={form.shgGroupCode} disabled />
-                    </Form.Group>
-                  </Col>
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>Alternate Mobile Number</Form.Label>
+        <Form.Control
+          maxLength={10}
+          value={form.alternateMobileNo}
+          onChange={(e) => updateField("alternateMobileNo", e.target.value)}
+          isInvalid={!!errors.alternateMobileNo}
+        />
+        <Form.Control.Feedback type="invalid">{errors.alternateMobileNo}</Form.Control.Feedback>
+      </Form.Group>
+    </Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>SHG Group Name</Form.Label>
-                      <Form.Control value={form.shgGroupName} disabled />
-                    </Form.Group>
-                  </Col>
-                </>
-              )}
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>SHG Group Code</Form.Label>
+        <Form.Control value={form.shgGroupCode} disabled />
+      </Form.Group>
+    </Col>
+
+    <Col md={6}>
+      <Form.Group>
+        <Form.Label>SHG Group Name</Form.Label>
+        <Form.Control value={form.shgGroupName} disabled />
+      </Form.Group>
+    </Col>
+  </>
+)}
               {/* ============ CUSTOMER ONLY SECTION UPDATED ============ */}
               {role === "ROLE_CUSTOMER" && (
                 <>
@@ -821,28 +841,24 @@ export default function EditProfile() {
                       <Form.Control value={form.lastName} readOnly disabled />
                     </Form.Group>
                   </Col>
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>Gender</Form.Label>
-                      <Form.Control
-                        value={form.gender || "-"}
-                        readOnly
-                        disabled
-                      />
-                    </Form.Group>
-                  </Col>
+                <Col md={6}>
+  <Form.Group>
+    <Form.Label>Gender</Form.Label>
+    <Form.Control value={form.gender || "-"} readOnly disabled />
+  </Form.Group>
+</Col>
 
-                  <Col md={6}>
-                    <Form.Group>
-                      <Form.Label>Date of Birth</Form.Label>
-                      <Form.Control
-                        type="date"
-                        value={form.dob ? form.dob.split("T")[0] : ""}
-                        readOnly
-                        disabled
-                      />
-                    </Form.Group>
-                  </Col>
+<Col md={6}>
+  <Form.Group>
+    <Form.Label>Date of Birth</Form.Label>
+    <Form.Control
+      type="date"
+      value={form.dob ? form.dob.split("T")[0] : ""}
+      readOnly
+      disabled
+    />
+  </Form.Group>
+</Col>
                   <Col md={6}>
                     <Form.Group>
                       <Form.Label>Mobile Number</Form.Label>

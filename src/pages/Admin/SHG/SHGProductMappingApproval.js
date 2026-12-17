@@ -3,13 +3,23 @@ import SectionHeader from "../../../components/Shared/SectionHeader";
 import DataTable from "../../../components/Shared/AdminStyles/DataTable";
 import api from "../../../services/api";
 import { useNavigate } from "react-router-dom";
-import { toast } from "react-toastify";
+import { toast } from 'react-toastify';
 import Swal from "sweetalert2";
+import { INDIAN_MOBILE_REGEX } from "../../../utils/validationConstants";
 
 // ====== API BASE URL (from .env) ======
 const API_BASE_URL = process.env.REACT_APP_API_URL;
 const BASE_URL = process.env.REACT_APP_API_URL || "";
 const IMAGE_FALLBACK = `${process.env.REACT_APP_IMAGE_BASE_URL}/images/no-image-available.png`;
+
+const imageRefError = (v) => {
+  const val = String(v ?? "").trim();
+  if (!val) return "";
+  if (/\s/.test(val)) return "must not contain spaces";
+  if (/^(javascript|data):/i.test(val)) return "is not a valid reference";
+  if (val.length > 300) return "is too long (max 300 characters)";
+  return "";
+};
 
 // ====== STATUS MAPPING ======
 
@@ -73,8 +83,10 @@ const mapEntityType = (code) => {
   return "";
 };
 
+
 const SHGProductMappingApproval = () => {
   const navigate = useNavigate();
+
 
   const [backendStatusList, setBackendStatusList] = useState([]);
 
@@ -86,62 +98,81 @@ const SHGProductMappingApproval = () => {
   const [rows, setRows] = useState([]);
   const [allRows, setAllRows] = useState([]);
 
+
   const [districtList, setDistrictList] = useState([]);
   const [blockList, setBlockList] = useState([]);
 
-  function getSafeDemography() {
-    try {
-      const raw = localStorage.getItem("demography");
 
-      if (!raw) return null;
 
-      const parsed = JSON.parse(raw);
+function getSafeDemography() {
 
-      // return {
+  try {
 
-      //   demographyTypeName:
+    const raw = localStorage.getItem("demography");
 
-      //     typeof parsed.demographyTypeName === "string"
-      //       ? parsed.demographyTypeName.replace(/[<>]/g, "")
-      //       : "",
+    if (!raw) return null;
 
-      //   demographyId:
+    const parsed = JSON.parse(raw);
 
-      //     Number.isInteger(Number(parsed.demographyId))
-      //       ? Number(parsed.demographyId)
-      //       : null,
 
-      // };
-      return {
-        demographyTypeName:
-          typeof parsed.demographyTypeName === "string"
-            ? parsed.demographyTypeName.replace(/[<>]/g, "")
-            : "",
+    // return {
 
-        demographyId: Number.isInteger(Number(parsed.demographyId))
-          ? Number(parsed.demographyId)
-          : null,
+    //   demographyTypeName:
 
-        demographyTypeId: Number.isInteger(Number(parsed.demographyTypeId))
-          ? Number(parsed.demographyTypeId)
-          : null,
+    //     typeof parsed.demographyTypeName === "string"
+    //       ? parsed.demographyTypeName.replace(/[<>]/g, "")
+    //       : "",
 
-        districtName: parsed.districtName || "",
-      };
-    } catch {
-      return null;
-    }
+
+    //   demographyId:
+
+    //     Number.isInteger(Number(parsed.demographyId))
+    //       ? Number(parsed.demographyId)
+    //       : null,
+
+    // };
+    return {
+  demographyTypeName:
+    typeof parsed.demographyTypeName === "string"
+      ? parsed.demographyTypeName.replace(/[<>]/g, "")
+      : "",
+
+  demographyId:
+    Number.isInteger(Number(parsed.demographyId))
+      ? Number(parsed.demographyId)
+      : null,
+
+  demographyTypeId:
+    Number.isInteger(Number(parsed.demographyTypeId))
+      ? Number(parsed.demographyTypeId)
+      : null,
+
+  districtName:
+    parsed.districtName || ""
+};
+
   }
 
-  const safeDemography = getSafeDemography();
+  catch {
 
-  const demographyType = safeDemography?.demographyTypeName;
+    return null;
 
-  const demographyDistrictId = safeDemography?.demographyId;
+  }
+
+}
+
+
+
+const safeDemography = getSafeDemography();
+
+const demographyType = safeDemography?.demographyTypeName;
+
+const demographyDistrictId = safeDemography?.demographyId;
 
   const demographyTypeId = safeDemography?.demograpgyTypeId;
 
   const isAdmin = demographyTypeId === 1;
+
 
   // Search & filters
   const [search, setSearch] = useState("");
@@ -171,6 +202,7 @@ const SHGProductMappingApproval = () => {
     }
   });
 
+
   // Sorting & pagination
   const [sortField, setSortField] = useState("dateOfCreation");
   const [sortOrder, setSortOrder] = useState("desc");
@@ -195,6 +227,7 @@ const SHGProductMappingApproval = () => {
   const [productHtml, setProductHtml] = useState("");
   const [productLoading, setProductLoading] = useState(false);
 
+
   const getTableFilters = () => {
     if (demographyType === "Block") {
       // filters state me district & block keys hata do
@@ -203,7 +236,7 @@ const SHGProductMappingApproval = () => {
         status: {
           ...tableFilters.status,
           value: filters.status || "",
-        },
+        }
       };
     }
     return tableFilters;
@@ -229,62 +262,65 @@ const SHGProductMappingApproval = () => {
   //   return ["0", "1", "2", "3", "4", "5", "6", "7", "8"];
   // };
 
+
+
+
   const tableFilters = {
     ...(demographyType === "Block"
       ? {} // block user: no district, no block dropdown
       : demographyType === "District"
         ? {
-            // district user: no district dropdown, but block dropdown available
-            block: {
-              label: "Block",
-              type: "dropdown",
-              value: filters.block || "",
-              options: (blockList || []).map((b) => ({
-                label: b.demoGraphyNameEnglish,
-                value: b.demoGraphyId,
-              })),
-              onChange: (val) => {
-                setFilters((prev) => ({
-                  ...prev,
-                  block: val,
-                }));
-              },
+          // district user: no district dropdown, but block dropdown available
+          block: {
+            label: "Block",
+            type: "dropdown",
+            value: filters.block || "",
+            options: (blockList || []).map((b) => ({
+              label: b.demoGraphyNameEnglish,
+              value: b.demoGraphyId,
+            })),
+            onChange: (val) => {
+              setFilters((prev) => ({
+                ...prev,
+                block: val,
+              }));
             },
-          }
+          },
+        }
         : {
-            // admin/other: district & block dropdown both available
-            district: {
-              label: "District",
-              type: "dropdown",
-              value: filters.district || "",
-              options: (districtList || []).map((d) => ({
-                label: d.demoGraphyNameEnglish,
-                value: d.demoGraphyId,
-              })),
-              onChange: (val) => {
-                setFilters((prev) => ({
-                  ...prev,
-                  district: val,
-                  block: "", // reset block on district change
-                }));
-              },
+          // admin/other: district & block dropdown both available
+          district: {
+            label: "District",
+            type: "dropdown",
+            value: filters.district || "",
+            options: (districtList || []).map((d) => ({
+              label: d.demoGraphyNameEnglish,
+              value: d.demoGraphyId,
+            })),
+            onChange: (val) => {
+              setFilters((prev) => ({
+                ...prev,
+                district: val,
+                block: "", // reset block on district change
+              }));
             },
-            block: {
-              label: "Block",
-              type: "dropdown",
-              value: filters.block || "",
-              options: (blockList || []).map((b) => ({
-                label: b.demoGraphyNameEnglish,
-                value: b.demoGraphyId,
-              })),
-              onChange: (val) => {
-                setFilters((prev) => ({
-                  ...prev,
-                  block: val,
-                }));
-              },
+          },
+          block: {
+            label: "Block",
+            type: "dropdown",
+            value: filters.block || "",
+            options: (blockList || []).map((b) => ({
+              label: b.demoGraphyNameEnglish,
+              value: b.demoGraphyId,
+            })),
+            onChange: (val) => {
+              setFilters((prev) => ({
+                ...prev,
+                block: val,
+              }));
             },
-          }),
+          },
+        }),
 
     status: {
       label: "Status",
@@ -301,7 +337,9 @@ const SHGProductMappingApproval = () => {
         }));
       },
     },
+
   };
+
 
   // ===== HELPERS =====
 
@@ -351,6 +389,7 @@ const SHGProductMappingApproval = () => {
     // Nobody can edit after publish and unpublish
     if (status === "7" || status === "8") return true;
 
+
     // Block can edit only pending
     if (role === "Block") return status !== "0";
 
@@ -363,8 +402,12 @@ const SHGProductMappingApproval = () => {
     return true;
   };
 
+
+
   const buildFetchParams = (start, length) => {
+
     const dispStatus = filters?.status || "";
+
 
     const sortKey = SORT_FIELD_MAP[sortField] || "id";
 
@@ -389,6 +432,8 @@ const SHGProductMappingApproval = () => {
       iSortCol_0: 0,
       sSortDir_0: sortOrder,
       mDataProp_0: sortKey,
+ 
+      
     };
   };
 
@@ -403,7 +448,7 @@ const SHGProductMappingApproval = () => {
     supplierEntityType: bean.supplierEntityType,
     categoryName: bean.categoryName ?? "",
     productName: bean.productName ?? "",
-    // description: bean.description ?? "",
+   // description: bean.description ?? "",
     priceMRP: bean.priceMRP ?? "NA",
     priceMSP: bean.priceMSP ?? "NA",
     mobileNo: bean.notificationMobileNo ?? "NA",
@@ -421,6 +466,7 @@ const SHGProductMappingApproval = () => {
     remarkByBlock: bean.remarkByBlock ?? "",
     remarkByDistrict: bean.remarkByDistrict ?? "",
     remarkByState: bean.remarkByState ?? "",
+
   });
 
   // ===== DATA FETCH =====
@@ -435,22 +481,21 @@ const SHGProductMappingApproval = () => {
         params,
       });
 
-      const { iTotalRecords, aaData } = res.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { iTotalRecords, aaData } = unwrapDataTable(res.data);
       const list = aaData || [];
 
       const uniqueStatuses = Array.from(
         new Map(
-          (aaData || []).map((s) => [
-            s.statusCode,
-            {
-              statusCode: s.statusCode,
-              statusLabel: s.statusLabel,
-            },
-          ]),
-        ).values(),
+          (aaData || []).map(s => [s.statusCode, {
+            statusCode: s.statusCode,
+            statusLabel: s.statusLabel
+          }])
+        ).values()
       );
 
       setBackendStatusList(uniqueStatuses);
+
 
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, start));
       setRows(mapped);
@@ -469,8 +514,10 @@ const SHGProductMappingApproval = () => {
     setEditModalOpen(true);
 
     try {
+
       const res = await api.get(`/department/productDetailss/${row.id}`);
-      setEditRowData(res.data);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      setEditRowData(unwrapApiResponse(res.data));
     } catch (error) {
       console.error("Failed to fetch product for editing", error);
       setEditRowData(null);
@@ -479,66 +526,116 @@ const SHGProductMappingApproval = () => {
     }
   };
 
+
   const handleEditChange = (e) => {
     const { name, value } = e.target;
+    let v = value;
+    if (name === "notificationMobileNo" || name === "mobileNo" || name === "mobileno") {
+      v = value.replace(/\D/g, "").slice(0, 10);
+    }
+    if (name === "availableQuantity") v = value.replace(/[^\d.]/g, "");
+    const fieldName =
+      name === "mobileno" || name === "mobileNo"
+        ? "notificationMobileNo"
+        : name;
     setEditRowData((prev) => ({
       ...prev,
-      [name]: value,
+      [fieldName]: v,
+      ...(name === "mobileNo" || name === "mobileno" ? { mobileNo: v } : {}),
     }));
   };
 
   const handleEditSubmit = async (e) => {
     e.preventDefault();
     if (!editRowData || !editRowData.id) return;
-    if (
-      editRowData.notificationMobileNo &&
-      !/^[6-9]\d{9}$/.test(String(editRowData.notificationMobileNo).trim())
-    ) {
+
+    const mobileRaw =
+      editRowData.notificationMobileNo ?? editRowData.mobileNo ?? "";
+    const mobileStr = String(mobileRaw).trim();
+    if (mobileStr && !INDIAN_MOBILE_REGEX.test(mobileStr)) {
       toast.error("Mobile number must be 10 digits starting with 6, 7, 8 or 9");
       return;
     }
+
+    const { availableQuantity, productMRP, productMSP } = editRowData;
+    if (
+      availableQuantity !== "" &&
+      availableQuantity != null &&
+      !(Number(availableQuantity) > 0)
+    ) {
+      toast.error("Available quantity must be greater than 0.");
+      return;
+    }
+    if (productMRP !== "" && productMRP != null && !(Number(productMRP) > 0)) {
+      toast.error("Product MRP must be greater than 0.");
+      return;
+    }
+    if (
+      productMSP !== "" &&
+      productMSP != null &&
+      Number(productMSP) > Number(productMRP)
+    ) {
+      toast.error("Product MSP cannot be greater than MRP.");
+      return;
+    }
+    for (let i = 1; i <= 5; i++) {
+      const imgErr = imageRefError(editRowData[`imgStr${i}`]);
+      if (imgErr) {
+        toast.error(`Image ${i} ${imgErr}.`);
+        return;
+      }
+    }
+
     setEditLoading(true);
     try {
-      await api.post(
+      const res = await api.post(
         `/department/updateSRLMSHGsProduct/${editRowData.id}`,
         editRowData,
       );
+      const { normalizeMutationResponse } = await import("../../../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        toast.error(result.message || "Failed to update product");
+        return;
+      }
+      toast.success(result.message || "Product updated successfully");
       setEditModalOpen(false);
       setEditRowData(null);
       fetchData(currentPage, pageSize); // Refresh the list
     } catch (error) {
       console.error("Failed to update product", error);
+      toast.error("Failed to update product");
     } finally {
       setEditLoading(false);
     }
   };
 
+
   const fetchFullData = async () => {
     try {
       // Try fetching all records from API
       const params = buildFetchParams(0, 2000000000); // very large number to get all
-      const res = await api.get("/department/fetchSRLMSHGsProductList", {
-        params,
-      });
+      const res = await api.get("/department/fetchSRLMSHGsProductList", { params });
       console.log("res ::", res);
-      const { aaData } = res.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { aaData } = unwrapDataTable(res.data);
       const list = aaData || [];
 
       const uniqueStatuses = Array.from(
         new Map(
-          (aaData || []).map((s) => [
-            s.statusCode,
-            {
-              statusCode: s.statusCode,
-              statusLabel: s.statusLabel,
-            },
-          ]),
-        ).values(),
+          (aaData || []).map(s => [s.statusCode, {
+            statusCode: s.statusCode,
+            statusLabel: s.statusLabel
+          }])
+        ).values()
       );
 
       setBackendStatusList(uniqueStatuses);
 
+
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, 0));
+
+
 
       setAllRows(mapped); // optional: keep for DataTable
       return mapped; // return full data for export
@@ -563,9 +660,11 @@ const SHGProductMappingApproval = () => {
       };
       const res = await api.get(
         "/department/fetchSRLMSHGsMemberInformationProductList",
-        { params },
+        { params }
       );
-      setMembers(res.data || []);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      const members = unwrapApiResponse(res.data);
+      setMembers(Array.isArray(members) ? members : []);
     } catch (err) {
       console.error("Error fetching members list", err);
       setMembers([]);
@@ -573,6 +672,7 @@ const SHGProductMappingApproval = () => {
       setMembersLoading(false);
     }
   };
+
 
   // const fetchProductDetails = async (row) => {
   //   if (!row) return;
@@ -600,8 +700,8 @@ const SHGProductMappingApproval = () => {
 
     try {
       const res = await api.get(`/department/productDetailss/${row.id}`);
-      // JSON directly mil raha hai
-      setProductHtml(res.data);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      setProductHtml(unwrapApiResponse(res.data));
     } catch (err) {
       console.error("Error fetching product details", err);
       setProductHtml({ error: true });
@@ -623,7 +723,9 @@ const SHGProductMappingApproval = () => {
 
     const mapped = imgs
       .filter(Boolean)
-      .map((img) => (img.startsWith("http") ? img : `${BASE_URL}${img}`));
+      .map((img) =>
+        img.startsWith("http") ? img : `${BASE_URL}${img}`
+      );
 
     return mapped.length ? mapped : [IMAGE_FALLBACK];
   };
@@ -648,12 +750,7 @@ const SHGProductMappingApproval = () => {
         <img
           src={images[activeIndex]}
           className="d-block w-100 rounded"
-          style={{
-            height: "320px",
-            width: "480px",
-            objectFit: "contain",
-            margin: "0 auto",
-          }}
+          style={{ height: "320px", width: "480px", objectFit: "contain", margin: "0 auto" }}
           alt={`product-${activeIndex}`}
           onError={(e) => {
             e.target.onerror = null;
@@ -689,6 +786,8 @@ const SHGProductMappingApproval = () => {
     );
   };
 
+
+
   // ===== EFFECT =====
 
   useEffect(() => {
@@ -706,7 +805,7 @@ const SHGProductMappingApproval = () => {
       const matchedDistrict = districtList.find(
         (d) =>
           d.demoGraphyNameEnglish?.toLowerCase() ===
-          safeDemography.districtName.toLowerCase(),
+          safeDemography.districtName.toLowerCase()
       );
 
       if (matchedDistrict) {
@@ -718,17 +817,18 @@ const SHGProductMappingApproval = () => {
     }
   }, [demographyType, safeDemography, districtList]);
 
+
   useEffect(() => {
-    api
-      .get("/department/fetchDistrictDemography")
-      .then((res) => {
-        setDistrictList(res.data?.aaData || []);
+    api.get("/department/fetchDistrictDemography")
+      .then(async (res) => {
+        const { unwrapDataTable } = await import("../../../utils/apiResponse");
+        setDistrictList(unwrapDataTable(res.data).aaData);
       })
       .catch(() => setDistrictList([]));
   }, []);
 
-  // Set filters.district once on mount if needed .
-  //Already declare above . will cause extra renders and loops.
+  // Set filters.district once on mount if needed . 
+  //Already declare above . will cause extra renders and loops. 
   // useEffect(() => {
   //   if (demographyType === "District" && demographyDistrictId && !filters.district) {
   //     setFilters(prev => ({ ...prev, district: demographyDistrictId }));
@@ -742,27 +842,25 @@ const SHGProductMappingApproval = () => {
       return;
     }
 
-    api
-      .get(`/department/fetchBlockByDistrictSRLM/${filters.district}`)
-      .then((res) => {
-        setBlockList(res.data?.aaData || []);
+    api.get(`/department/fetchBlockByDistrictSRLM/${filters.district}`)
+      .then(async (res) => {
+        const { unwrapDataTable } = await import("../../../utils/apiResponse");
+        setBlockList(unwrapDataTable(res.data).aaData);
       })
       .catch(() => setBlockList([]));
   }, [filters.district]);
 
   useEffect(() => {
-    if (
-      demographyType === "District" &&
-      demographyDistrictId &&
-      !filters.district
-    ) {
-      setFilters((prev) => ({ ...prev, district: demographyDistrictId }));
+    if (demographyType === "District" && demographyDistrictId && !filters.district) {
+      setFilters(prev => ({ ...prev, district: demographyDistrictId }));
     }
   }, [demographyType, demographyDistrictId]);
 
   console.log("demographyDistrictId:", demographyDistrictId);
   console.log("demographyType:", demographyType);
   console.log("filters.district:", filters.district);
+
+
 
   // ===== HANDLERS =====
 
@@ -808,7 +906,7 @@ const SHGProductMappingApproval = () => {
       showCancelButton: true,
       confirmButtonText: "Yes, Update",
       cancelButtonText: "Cancel",
-      confirmButtonColor: "#e91e63", // pink theme
+      confirmButtonColor: "#e91e63",   // pink theme
       cancelButtonColor: "#6c757d",
     });
 
@@ -824,24 +922,31 @@ const SHGProductMappingApproval = () => {
       };
 
       const res = await api.get("/department/updateShgProductList", { params });
+      const { normalizeMutationResponse } = await import("../../../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        throw new Error(result.message || "Update failed");
+      }
 
       await fetchData(currentPage, pageSize);
 
       Swal.fire({
         icon: "success",
         title: "Updated!",
-        text: "Status has been updated successfully.",
+        text: result.message || "Status has been updated successfully.",
         timer: 1500,
         showConfirmButton: false,
       });
+
     } catch (err) {
       console.error("Error updating status", err);
 
       Swal.fire({
         icon: "error",
         title: "Failed",
-        text: "Something went wrong while updating.",
+        text: err?.message || "Something went wrong while updating.",
       });
+
     } finally {
       setLoading(false);
       setActionModalOpen(false);
@@ -872,7 +977,7 @@ const SHGProductMappingApproval = () => {
         {
           header: "Remark by District",
           accessor: "remarkByDistrict",
-        },
+        }
       );
     }
 
@@ -889,7 +994,7 @@ const SHGProductMappingApproval = () => {
         {
           header: "Remark by State",
           accessor: "remarkByState",
-        },
+        }
       );
     }
 
@@ -934,6 +1039,7 @@ const SHGProductMappingApproval = () => {
       },
 
       //Added three column for remarks by each user
+
 
       ...remarkColumns,
 
@@ -985,6 +1091,7 @@ const SHGProductMappingApproval = () => {
 
           return (
             <div className="d-flex align-items-center gap-2">
+
               {/* ACTION */}
               <button
                 type="button"
@@ -1017,7 +1124,10 @@ const SHGProductMappingApproval = () => {
             </div>
           );
         },
-      },
+
+      }
+
+      ,
 
       {
         header: "More Details",
@@ -1045,8 +1155,10 @@ const SHGProductMappingApproval = () => {
           </button>
         ),
       },
+
+
     ],
-    [currentPage, pageSize],
+    [currentPage, pageSize]
   );
 
   // ===== EXPORT MAPPING =====
@@ -1077,28 +1189,29 @@ const SHGProductMappingApproval = () => {
   //   []
   // );
 
-  const exportMapping = useMemo(() => {
-    return columns
-      .filter(
-        (col) =>
-          col.accessor &&
-          !["sno", "action", "moreDetails", "requirementList"].includes(
-            col.accessor,
-          ),
-      )
-      .map((col) => ({
-        label: col.header,
-        key: col.accessor,
-      }));
-  }, [columns]);
+ const exportMapping = useMemo(() => {
+  return columns
+    .filter(col =>
+      col.accessor &&
+      !["sno", "action", "moreDetails", "requirementList"].includes(col.accessor)
+    )
+    .map(col => ({
+      label: col.header,
+      key: col.accessor
+    }));
+}, [columns]);
+
+
 
   // ===== FILTER CONFIG (DataTable ko dene ke liye) =====
   const filterableColumns =
     demographyType === "Block"
-      ? ["status"] // block user: only status filter visible
+      ? ["status"]           // block user: only status filter visible
       : demographyType === "District"
-        ? ["block", "status"] // district user: block + status filters
+        ? ["block", "status"]  // district user: block + status filters
         : ["district", "block", "status"]; // admin/others: all filters
+
+
 
   console.log("Filters sent to DataTable:", getTableFilters());
   console.log("API_BASE_URL:", API_BASE_URL);
@@ -1107,6 +1220,7 @@ const SHGProductMappingApproval = () => {
   console.log("filters:", filters);
   console.log("rows:", rows);
   console.log("getTableFilters:", getTableFilters());
+
 
   return (
     <div className="pink-box p-4 rounded shadow-sm">
@@ -1135,6 +1249,7 @@ const SHGProductMappingApproval = () => {
           loading,
           fetchFullData,
           filterableColumns,
+
         }}
         export={{
           mapping: exportMapping,
@@ -1207,7 +1322,12 @@ const SHGProductMappingApproval = () => {
                         )}
                       </>
                     )}
+
+
                   </select>
+
+
+
                 </div>
 
                 <div className="form-group col-md-6">
@@ -1248,7 +1368,9 @@ const SHGProductMappingApproval = () => {
         <div className="custom-modal-backdrop">
           <div className="custom-modal custom-modal-lg">
             <div className="custom-modal-header">
-              <h5 className="custom-modal-title">Member List (SHG Members)</h5>
+              <h5 className="custom-modal-title">
+                Member List (SHG Members)
+              </h5>
               <button
                 type="button"
                 className="custom-modal-close"
@@ -1291,113 +1413,105 @@ const SHGProductMappingApproval = () => {
 
       {/* ===== PRODUCT DETAILS MODAL ===== */}
       {productModalOpen && (
-        <div className="custom-modal-backdrop">
-          <div className="custom-modal custom-modal-xl product-modal">
-            {/* ===== HEADER ===== */}
-            <div className="custom-modal-header product-header">
-              <h4 className="custom-modal-title">
-                <i className="bi bi-box-seam me-2"></i>
-                PRODUCT DETAILS
-              </h4>
-              <button
-                type="button"
-                className="custom-modal-close modern-close"
-                onClick={() => {
-                  setProductModalOpen(false);
-                  setActiveRow(null);
-                }}
-              >
-                ×
-              </button>
-            </div>
+  <div className="custom-modal-backdrop">
+    <div className="custom-modal custom-modal-xl product-modal">
+      
+      {/* ===== HEADER ===== */}
+      <div className="custom-modal-header product-header">
+        <h4 className="custom-modal-title">
+          <i className="bi bi-box-seam me-2"></i>
+          PRODUCT DETAILS
+        </h4>
+        <button
+          type="button"
+          className="custom-modal-close modern-close"
+          onClick={() => {
+            setProductModalOpen(false);
+            setActiveRow(null);
+          }}
+        >
+          ×
+        </button>
+      </div>
 
-            {/* ===== BODY ===== */}
-            <div className="product-modal-body">
-              {productLoading ? (
-                <div className="text-center py-4">
-                  <div className="spinner-border text-primary"></div>
-                  <p className="mt-2">Loading Product Details...</p>
-                </div>
-              ) : productHtml?.error ? (
-                <div className="alert alert-danger">
-                  Error loading product details
-                </div>
-              ) : productHtml ? (
-                <>
-                  {/* ===== PRODUCT BASIC INFO ===== */}
-                  <div className="product-info-card">
-                    <div className="row g-3">
-                      <InfoItem
-                        label="Product Name"
-                        value={productHtml?.productName}
-                      />
-                      <InfoItem
-                        label="Category"
-                        value={productHtml?.categoryName}
-                      />
-                      <InfoItem
-                        label="Category"
-                        value={productHtml?.subCategoryName}
-                      />
-                      <InfoItem
-                        label="Actual Price"
-                        value={productHtml?.productMRP}
-                      />
-                      <InfoItem label="Unit" value={productHtml?.unitName} />
-                      <InfoItem label="Group" value={productHtml?.groupName} />
-                    </div>
+      {/* ===== BODY ===== */}
+      <div className="product-modal-body">
 
-                    {productHtml?.productDescription && (
-                      <div className="mt-3">
-                        <label className="info-label">Description</label>
-                        <div className="description-box">
-                          {productHtml.productDescription}
-                        </div>
-                      </div>
-                    )}
+        {productLoading ? (
+          <div className="text-center py-4">
+            <div className="spinner-border text-primary"></div>
+            <p className="mt-2">Loading Product Details...</p>
+          </div>
+        ) : productHtml?.error ? (
+          <div className="alert alert-danger">
+            Error loading product details
+          </div>
+        ) : productHtml ? (
+          <>
+            {/* ===== PRODUCT BASIC INFO ===== */}
+            <div className="product-info-card">
+              <div className="row g-3">
+
+                <InfoItem label="Product Name" value={productHtml?.productName} />
+                <InfoItem label="Category" value={productHtml?.categoryName} />
+                 <InfoItem label="Category" value={productHtml?.subCategoryName} />
+                <InfoItem label="Actual Price" value={productHtml?.productMRP} />
+                <InfoItem label="Unit" value={productHtml?.unitName} />
+                <InfoItem label="Group" value={productHtml?.groupName} />
+
+              </div>
+
+              {productHtml?.productDescription && (
+                <div className="mt-3">
+                  <label className="info-label">Description</label>
+                  <div className="description-box">
+                    {productHtml.productDescription}
                   </div>
-
-                  {/* ===== ATTRIBUTES TABLE ===== */}
-                  {productHtml?.productSupplierAttributes &&
-                    productHtml.productSupplierAttributes.length > 0 && (
-                      <div className="attributes-section mt-4">
-                        <h6 className="section-title">Product Attributes</h6>
-                        <div className="table-responsive">
-                          <table className="table table-bordered attribute-table">
-                            <thead>
-                              <tr>
-                                <th>Attribute</th>
-                                <th>Value</th>
-                              </tr>
-                            </thead>
-                            <tbody>
-                              {productHtml.productSupplierAttributes.map(
-                                (attr, index) => (
-                                  <tr key={index}>
-                                    <td>{attr.attributeName || "-"}</td>
-                                    <td>{attr.attributeValue || "-"}</td>
-                                  </tr>
-                                ),
-                              )}
-                            </tbody>
-                          </table>
-                        </div>
-                      </div>
-                    )}
-
-                  {/* ===== IMAGE SLIDER ===== */}
-                  <div className="mt-4">
-                    <h6 className="section-title">Product Images</h6>
-                    <ImageSlider images={getProductImages(productHtml)} />
-                  </div>
-                </>
-              ) : (
-                <div className="text-center py-4 text-muted">No data found</div>
+                </div>
               )}
             </div>
+
+            {/* ===== ATTRIBUTES TABLE ===== */}
+            {productHtml?.productSupplierAttributes &&
+              productHtml.productSupplierAttributes.length > 0 && (
+                <div className="attributes-section mt-4">
+                  <h6 className="section-title">Product Attributes</h6>
+                  <div className="table-responsive">
+                    <table className="table table-bordered attribute-table">
+                      <thead>
+                        <tr>
+                          <th>Attribute</th>
+                          <th>Value</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {productHtml.productSupplierAttributes.map((attr, index) => (
+                          <tr key={index}>
+                            <td>{attr.attributeName || "-"}</td>
+                            <td>{attr.attributeValue || "-"}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+            {/* ===== IMAGE SLIDER ===== */}
+            <div className="mt-4">
+              <h6 className="section-title">Product Images</h6>
+              <ImageSlider images={getProductImages(productHtml)} />
+            </div>
+          </>
+        ) : (
+          <div className="text-center py-4 text-muted">
+            No data found
           </div>
-        </div>
-      )}
+        )}
+      </div>
+    </div>
+  </div>
+)}
 
       {editModalOpen && (
         <div className="custom-modal-backdrop">
@@ -1494,6 +1608,7 @@ const SHGProductMappingApproval = () => {
                     />
                   </div>
 
+
                   <div className="form-group col-md-6 mb-3">
                     <label>Available Quantity</label>
                     <input
@@ -1522,13 +1637,13 @@ const SHGProductMappingApproval = () => {
                   <div className="form-group col-md-6 mb-3">
                     <label>Mobile No.</label>
                     <input
-                      type="text"
-                      inputMode="numeric"
-                      maxLength={10}
-                      name="notificationMobileNo"
+                      type="number"
+                      name="mobileno"
                       className="form-control"
-                      value={editRowData.notificationMobileNo ?? ""}
+                      value={editRowData.mobileNo ?? ""}
                       onChange={handleEditChange}
+                      step="0.01"
+                      min={0}
                     />
                   </div>
 
@@ -1618,11 +1733,7 @@ const SHGProductMappingApproval = () => {
                   >
                     Cancel
                   </button>
-                  <button
-                    type="submit"
-                    className="btn btn-primary btn-sm"
-                    disabled={editLoading}
-                  >
+                  <button type="submit" className="btn btn-primary btn-sm" disabled={editLoading}>
                     Save Changes
                   </button>
                 </div>
@@ -1633,6 +1744,7 @@ const SHGProductMappingApproval = () => {
           </div>
         </div>
       )}
+
     </div>
   );
 };

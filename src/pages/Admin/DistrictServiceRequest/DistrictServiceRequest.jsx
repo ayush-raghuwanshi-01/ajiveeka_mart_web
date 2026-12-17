@@ -22,20 +22,17 @@ const DistrictServiceRequest = () => {
             setLoading(true);
 
             const response = await api.get("/department/districtServiceRequest/myRequest");
+            const body = response.data;
+            const ok = body?.status === true;
+            const payload = body?.data ?? null;
 
-            if (response.data.status) {
-
-                if (response.data.object) {
-                    setRequestData(response.data.object);
-                } else {
-                    setRequestData(null);
-                }
-
+            if (ok) {
+                setRequestData(payload || null);
             } else {
                 Swal.fire({
                     icon: "error",
                     title: "Error",
-                    text: response.data.message
+                    text: body?.message || "Unable to fetch request."
                 });
             }
 

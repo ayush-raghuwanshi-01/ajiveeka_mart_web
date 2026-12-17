@@ -109,7 +109,8 @@ function ProductList() {
         }
       );
 
-      const data = res.data;
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      const data = unwrapApiResponse(res.data) || res.data;
       setCategoryData(data);
 
       let list = Array.isArray(data?.products) ? data.products : [];
@@ -170,8 +171,12 @@ function ProductList() {
               }
             );
 
+            const payload =
+              response.data?.data && typeof response.data.data === "object"
+                ? response.data.data
+                : response.data;
             const total = Number(
-              response.data?.totalElements ?? response.data?.products?.length ?? 0
+              payload?.totalElements ?? payload?.products?.length ?? 0
             );
 
             return [String(category.id), Number.isFinite(total) ? total : null];
@@ -533,7 +538,19 @@ const clearFilters = () => {
             {/* Products Header Bar */}
             <div className="products-header-bar mb-4">
               <div className="results-count">
-                Showing <strong>1-{Math.min(paginatedProducts.length, products.length)}</strong> of <strong>{products.length}</strong> results
+                {products.length === 0 ? (
+                  <>No products found in this category</>
+                ) : (
+                  <>
+                    Showing{" "}
+                    <strong>
+                      {(currentPage - 1) * itemsPerPage + 1}
+                      –
+                      {Math.min(currentPage * itemsPerPage, products.length)}
+                    </strong>{" "}
+                    of <strong>{products.length}</strong> results
+                  </>
+                )}
               </div>
               <div className="d-flex align-items-center gap-3">
                 {/* View Toggle */}
@@ -627,6 +644,8 @@ const clearFilters = () => {
                           reviews={Number(prod.totalReviews) || 0}
                           disableCardClick={true}
                           quantityAvailable={prod.quantityAvailable}
+                          shgGroupName={prod.shgGroupName}
+                          districtName={prod.districtName}
                         />
                       </Col>
                     );

@@ -82,7 +82,15 @@ export default function ViewAllServices() {
                 "/getServiceCategoriesWithChild"
             );
 
-            setCategories(res.data || []);
+            const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+            let list = [];
+            try {
+                const payload = unwrapApiResponse(res.data);
+                list = Array.isArray(payload) ? payload : [];
+            } catch {
+                list = Array.isArray(res.data) ? res.data : [];
+            }
+            setCategories(list);
 
         } catch (error) {
 
@@ -147,13 +155,11 @@ export default function ViewAllServices() {
                 { params }
             );
 
-            setServices(res.data.content || []);
-
-            setTotalPages(res.data.totalPages || 0);
-
-            setTotalElements(
-                res.data.totalElements || 0
-            );
+            const { unwrapPageData } = await import("../../../utils/apiResponse");
+            const pageData = unwrapPageData(res.data);
+            setServices(pageData.content || []);
+            setTotalPages(pageData.totalPages || 0);
+            setTotalElements(pageData.totalElements || 0);
 
         } catch (error) {
 

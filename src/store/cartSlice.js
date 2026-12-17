@@ -54,7 +54,12 @@ export const deleteCartFromBackend = createAsyncThunk(
       const response = await api.delete(`${API_BASE_URL}/mpmart/cart/clear`, {
         // withCredentials: true,
       });
-      return response.data; // expects list<CartEntity>
+      const { normalizeMutationResponse } = await import("../utils/apiResponse");
+      const result = normalizeMutationResponse(response.data);
+      if (!result.ok) {
+        return thunkAPI.rejectWithValue(result.message || "Backend error");
+      }
+      return result;
     } catch (err) {
       console.error("Backend cart delete failed:", err);
       return thunkAPI.rejectWithValue("Backend error");

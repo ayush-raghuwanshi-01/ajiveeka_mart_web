@@ -1,4 +1,5 @@
 import api from "./api";
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -19,10 +20,7 @@ const SORT_FIELD_MAP = {
 };
 
 /** Normalize DataTables response */
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalRecords ?? resp.iTotalDisplayRecords ?? 0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 /** Build DataTables params */
 const buildParams = ({

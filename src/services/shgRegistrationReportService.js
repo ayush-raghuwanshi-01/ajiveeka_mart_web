@@ -1,4 +1,5 @@
 import api from "./api";
+import { unwrapDataTable, unwrapPageData } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -61,7 +62,12 @@ export const fetchShgReport = async ({
     page,
     size,
     ...(sortField && sortOrder ? { sort: `${sortField},${sortOrder}` } : {}),
-    ...(fyId ? { fyId } : {}),
+    ...(fyId !== null &&
+    fyId !== undefined &&
+    fyId !== "" &&
+    Number.isFinite(Number(fyId))
+      ? { fyId: Number(fyId) }
+      : {}),
     ...(shgName ? { shgName } : {}),
     ...(districtId ? { districtId } : {}),
     ...(blockId ? { blockId } : {}),
@@ -69,16 +75,15 @@ export const fetchShgReport = async ({
   };
 
   try {
-    const { data = {} } = await api.get(API_SHG_REPORT, {
+    const { data: body } = await api.get(API_SHG_REPORT, {
       params,
       withCredentials: true,
     });
+    const page = unwrapPageData(body);
 
     return {
-      list: Array.isArray(data.content)
-        ? data.content.map(normalizeShgRow)
-        : [],
-      totalRecords: data.totalElements ?? 0,
+      list: page.content.map(normalizeShgRow),
+      totalRecords: page.totalElements ?? 0,
     };
   } catch (err) {
     console.error("Fetch SHG Report Error:", err);
@@ -88,7 +93,7 @@ export const fetchShgReport = async ({
 
 /** Normalize Block dropdown */
 const normalizeBlockResponse = (resp) =>
-  (resp?.aaData || []).map((b) => ({
+  unwrapDataTable(resp).aaData.map((b) => ({
     label: b.demoGraphyNameEnglish || "-",
     value: b.demoGraphyId,
   }));
@@ -110,16 +115,32 @@ export const fetchAllShgForExport = async (options = {}) => {
   return res.list;
 };
 
-/** Financial Years (static for now) */
+/** Financial Years — dropdown value must be numeric id (reports use fyId) */
 const API_FY = `${BASE}/api/financial-year/list`;
 
 export const fetchFinancialYears = async () => {
   try {
-    const { data } = await api.get(API_FY, { withCredentials: true });
-    return (data || []).map((fy) => ({
-      label: fy.year || fy.financialYear,
-      value: fy.financialYear || fy.financialYearId,
-    }));
+    const { data: body } = await api.get(API_FY, { withCredentials: true });
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    let list = [];
+    try {
+      const payload = unwrapApiResponse(body);
+      list = Array.isArray(payload) ? payload : Array.isArray(body) ? body : [];
+    } catch {
+      list = Array.isArray(body) ? body : [];
+    }
+    return list
+      .map((fy) => {
+        const id = fy.id ?? fy.financialYearId;
+        const year = fy.financialYear || fy.year || "";
+        if (id == null || id === "") return null;
+        return {
+          label: year || String(id),
+          value: id,
+          year,
+        };
+      })
+      .filter(Boolean);
   } catch (e) {
     console.error("FY fetch error", e);
     return [];

@@ -153,7 +153,8 @@ status: mapStatus(bean.statusCode),
       // ✅ NEW SHG-ONLY API
       const res = await api.get("department/fetchMyProductMappingList", { params });
 
-      const { iTotalRecords, aaData } = res.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { iTotalRecords, aaData } = unwrapDataTable(res.data);
       const list = aaData || [];
 
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, start));
@@ -170,7 +171,8 @@ status: mapStatus(bean.statusCode),
     try {
       const params = buildFetchParams(0, 2147483647);
       const res = await api.get("department/fetchMyProductMappingList", { params });
-      const { aaData } = res.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { aaData } = unwrapDataTable(res.data);
       const list = aaData || [];
       const mapped = list.map((bean, idx) => mapServerRow(bean, idx, 0));
       setAllRows(mapped);
@@ -195,7 +197,9 @@ status: mapStatus(bean.statusCode),
         "/department/fetchSRLMSHGsMemberInformationProductList",
         { params }
       );
-      setMembers(res.data || []);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      const members = unwrapApiResponse(res.data);
+      setMembers(Array.isArray(members) ? members : []);
     } catch (err) {
       console.error("Error fetching members list", err);
       setMembers([]);
@@ -210,8 +214,8 @@ status: mapStatus(bean.statusCode),
     setProductLoading(true);
     try {
       const res = await api.get(`/department/productDetailss/${row.id}`);
-      
-      setProductHtml(res.data);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      setProductHtml(unwrapApiResponse(res.data));
 
     } catch (err) {
       console.error("Error fetching product details", err);

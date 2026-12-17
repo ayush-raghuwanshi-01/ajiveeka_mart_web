@@ -13,6 +13,7 @@ import {
   FaShoppingBag, FaHeart, FaLeaf,
   FaShieldAlt, FaStar, FaTruck, FaHeadset,
 } from "react-icons/fa";
+import { OTP_4_TO_6_REGEX } from "../../utils/validationConstants";
 
 const IMAGE_URL = process.env.REACT_APP_IMAGE_BASE_URL;
 
@@ -78,7 +79,19 @@ const LoginPage = () => {
     e.preventDefault();
 
     if (!formData.username.trim()) { toast.error("Please enter username."); return; }
+    if (formData.username.trim().length > 50) {
+      toast.error("Username must not exceed 50 characters.");
+      return;
+    }
+    if (/\s/.test(formData.username.trim())) {
+      toast.error("Username must not contain spaces.");
+      return;
+    }
     if (!formData.password?.trim()) { toast.error("Please enter password."); return; }
+    if ((formData.password?.length ?? 0) > 128) {
+      toast.error("Password must not exceed 128 characters.");
+      return;
+    }
      if (!formData.captcha.trim() && isValidationNeeded) { toast.error("Please enter captcha."); return; }
      if (formData.captcha.trim().toUpperCase() !== captcha && isValidationNeeded) {
        toast.error("Invalid captcha. Please try again.");
@@ -118,8 +131,8 @@ const LoginPage = () => {
 
   const handleVerifyOtp = async (e) => {
     e.preventDefault();
-    if (!otp || otp.length < 4) {
-      toast.error("Enter a valid OTP.");
+    if (!otp || !OTP_4_TO_6_REGEX.test(String(otp).trim())) {
+      toast.error("Enter a valid OTP (4–6 digits).");
       return;
     }
     if (!pendingUsername) {
@@ -263,6 +276,7 @@ const LoginPage = () => {
                     onChange={(e) => setFormData({ ...formData, username: e.target.value })}
                     autoComplete="username"
                     disabled={loading}
+                    maxLength={50}
                   />
                 </div>
               </div>
@@ -300,6 +314,7 @@ const LoginPage = () => {
       }
       autoComplete="current-password"
       disabled={loading}
+      maxLength={128}
     />
 
     <button

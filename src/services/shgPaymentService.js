@@ -1,6 +1,14 @@
 import { toast } from "react-toastify";
 import api from "./api";
 
+/** Dual-read: ApiResponse.data or legacy bare body */
+function unwrapBody(body) {
+  if (body != null && typeof body === "object" && "status" in body) {
+    return body.data;
+  }
+  return body;
+}
+
 export const fetchShgPaymentDetails = async (
   { page = 0, size = 100, search = "" } = {}
 ) => {
@@ -13,7 +21,7 @@ export const fetchShgPaymentDetails = async (
       },
     });
 
-    return res;
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to fetch SHG payment details:", error);
 
@@ -35,7 +43,7 @@ export const createSanctionOrder = async (ids) => {
       `/api/shgPaymentDetails/createSanctionOrder?${params.toString()}`
     );
 
-    return res;
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Create sanction failed:", error);
 

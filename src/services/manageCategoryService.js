@@ -1,4 +1,5 @@
 import api from "./api";
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -20,10 +21,7 @@ const SORT_FIELD_MAP = {
 };
 
 /** Normalize DataTables response */
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalDisplayRecords ?? resp.iTotalRecords ??  0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 /** Category Type options (Parent / Child) */
 export const fetchCategoryTypeOptions = () => [
@@ -89,14 +87,16 @@ export const fetchAllCategoriesForExport = async (options = {}) => {
   return full.data || [];
 };
 
-/** Fetch activity categories */
+/** Fetch parent categories */
 export const fetchParentCategories = async () => {
   try {
-    console.log('inside service')
+    console.log("inside service");
     const { data } = await api.get(FETCH_PARENT_CATEGORY, { withCredentials: true });
-     return data; //id,CategoryName
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(data);
+    return Array.isArray(payload) ? payload : [];
   } catch (err) {
-    console.error("Fetch Activity Categories Error", err);
+    console.error("Fetch Parent Categories Error", err);
     return [];
   }
 };
@@ -114,7 +114,12 @@ export const saveCategory = async (formData) => {
       withCredentials: true,
     });
 
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (error) {
     console.error("Save Category Error:", error);
     throw error?.response?.data ?? error.message;
@@ -132,7 +137,12 @@ export const editCategory = async (formData) => {
       withCredentials: true,
     });
 
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     console.error("Edit Category Error", err);
     throw err?.response?.data ?? err?.message ?? err;

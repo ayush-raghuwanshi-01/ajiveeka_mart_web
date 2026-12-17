@@ -34,6 +34,17 @@ import {
 } from "../../../features/manageProduct/manageProductSlice"; // adjust path as needed
 
 import { resetProductState } from "../../../features/manageProduct/manageProductSlice";
+import {
+  HINDI_TEXT_REGEX,
+  AMOUNT_2DP_REGEX,
+} from "../../../utils/validationConstants";
+
+const MAX = {
+  name: 50,
+  metaTitle: 70,
+  metaKeywords: 200,
+  metaDescription: 300,
+};
 
 const AddProduct = () => {
   const handleBack = () => {
@@ -138,6 +149,23 @@ const AddProduct = () => {
   const isProductNameValid = (name) =>
     /^[a-zA-Z0-9\s,.\-']{3,50}$/.test(name.trim());
 
+  // Inline validation (skipped in edit mode: those fields are disabled)
+  const amountError =
+    !isEditMode && defaultAmount
+      ? !AMOUNT_2DP_REGEX.test(String(defaultAmount).trim())
+        ? "Enter a valid amount (max 2 decimals)."
+        : Number(defaultAmount) <= 0
+          ? "Amount must be greater than 0."
+          : ""
+      : "";
+
+  const hindiError =
+    !isEditMode &&
+    productNameHindi.trim() &&
+    !HINDI_TEXT_REGEX.test(productNameHindi.trim())
+      ? "Only Hindi characters allowed."
+      : "";
+
   // ✅ Reset form
   const resetForm = () => {
     setProductName("");
@@ -181,6 +209,11 @@ useEffect(() => {
       !defaultAmount
     ) {
       setErrorMessage("Please fill all required fields.");
+      return;
+    }
+
+    if (!isEditMode && (amountError || hindiError)) {
+      setErrorMessage(amountError || hindiError);
       return;
     }
 
@@ -394,6 +427,7 @@ useEffect(() => {
                     onChange={(e) => setProductName(e.target.value)}
                     required
                     disabled={isEditMode}
+                    maxLength={MAX.name}
                     isInvalid={productName && !isProductNameValid(productName)}
                   />
                   <Form.Control.Feedback type="invalid">
@@ -414,7 +448,12 @@ useEffect(() => {
                     onChange={(e) => setProductNameHindi(e.target.value)}
                     required
                     disabled={isEditMode}
+                    maxLength={MAX.name}
+                    isInvalid={!!hindiError}
                   />
+                  <Form.Control.Feedback type="invalid">
+                    {hindiError}
+                  </Form.Control.Feedback>
                 </Form.Group>
               </Col>
             </Row>
@@ -430,10 +469,17 @@ useEffect(() => {
                     type="text"
                     placeholder="Enter default amount"
                     value={defaultAmount}
-                    onChange={(e) => setDefaultAmount(e.target.value)}
+                    onChange={(e) => {
+                      if (/^\d*\.?\d{0,2}$/.test(e.target.value))
+                        setDefaultAmount(e.target.value);
+                    }}
                     required
                     disabled={isEditMode}
+                    isInvalid={!!amountError}
                   />
+                  <Form.Control.Feedback type="invalid">
+                    {amountError}
+                  </Form.Control.Feedback>
                 </Form.Group>
               </Col>
 
@@ -470,7 +516,7 @@ useEffect(() => {
                     placeholder="Enter meta title"
                     value={metaTitle}
                     disabled={isEditMode}
-                    bled
+                    maxLength={MAX.metaTitle}
                     onChange={(e) => setMetaTitle(e.target.value)}
                   />
                 </Form.Group>
@@ -486,6 +532,7 @@ useEffect(() => {
                     placeholder="Enter meta keywords"
                     value={metaKeywords}
                     disabled={isEditMode}
+                    maxLength={MAX.metaKeywords}
                     onChange={(e) => setMetaKeywords(e.target.value)}
                   />
                 </Form.Group>
@@ -508,6 +555,7 @@ useEffect(() => {
                     onChange={(e) => setMetaDescription(e.target.value)}
                     required
                     disabled={isEditMode}
+                    maxLength={MAX.metaDescription}
                   />
                 </Form.Group>
               </Col>

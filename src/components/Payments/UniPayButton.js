@@ -62,12 +62,16 @@ export default function UniPayButton({
         orderRes = await api.post(url, {}, { withCredentials: true });
       }
 
-      // ✅ Same for both flows from here
+      // ✅ Same for both flows from here — store order payload (not full envelope)
+      const orderPayload = orderRes.data?.data ?? null;
+      if (!orderPayload?.orderId) {
+        throw new Error(orderRes.data?.message || "Unable to create order");
+      }
       console.log("order Res", orderRes.data);
-      generatedOrderId = orderRes.data.data.orderId;
+      generatedOrderId = orderPayload.orderId;
       console.log("Gen: ", generatedOrderId);
-      setOrderData(orderRes.data.data);
-      dispatch(setCurrentOrder(orderRes.data.data));
+      setOrderData(orderPayload);
+      dispatch(setCurrentOrder(orderPayload));
 
     } catch (error) {
       // ✅ Insufficient stock handling - untouched
@@ -124,7 +128,12 @@ export default function UniPayButton({
       });
 
       console.log("res: " + res);
-      const data = res?.data || {};
+      const body = res?.data || {};
+      if (body.status !== true) {
+        alert(body.message || "Payment initiate failed. Please try again.");
+        return;
+      }
+      const data = body.data || {};
       console.log("data: " + data);
       const { actionUrl, encRequest, serviceKey } = data;
 

@@ -1,5 +1,5 @@
-
 import api from "./api";
+import { normalizeAdminList, unwrapDataTable } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -34,10 +34,7 @@ const SORT_FIELD_MAP = {
 };
 
 /** Normalize DataTables response */
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalRecords ?? resp.iTotalDisplayRecords ?? 0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 /** Build API params */
 const buildParams = ({
@@ -104,7 +101,14 @@ export const fetchDistrictDemography = async (
       // withCredentials: true,
     });
 
-    return data?.aaData || [];
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    try {
+      const payload = unwrapApiResponse(data);
+      if (Array.isArray(payload)) return payload;
+    } catch {
+      /* fall through to dual-read */
+    }
+    return unwrapDataTable(data).aaData || [];
   } catch (err) {
     console.error("District Fetch Error", err);
     return [];
@@ -121,8 +125,9 @@ export const fetchOffice = async (districtId, subDepartmentId = 2) => {
       },
       withCredentials: true,
     });
-
-    return data;
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(data);
+    return Array.isArray(payload) ? payload : [];
   } catch (err) {
     console.error("Office Fetch Error", err);
     return [];
@@ -138,7 +143,12 @@ export const addDepartmentUser = async (userData) => {
       headers: { "Content-Type": "application/json" },
       withCredentials: true,
     });
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     console.error("Add Department User Error", err);
     throw err?.response?.data ?? err?.message ?? err;
@@ -160,7 +170,12 @@ export const updateUserStatus = async (status, username) => {
       params: { status, username },
       withCredentials: true,
     });
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     console.error("Update User Status Error", err);
     throw err?.response?.data ?? err?.message ?? err;

@@ -267,7 +267,8 @@ export default function ViewInventory() {
           },
         });
         if (!alive) return;
-        const list = Array.isArray(res?.content) ? res.content : [];
+        const { unwrapPageData } = await import("../../utils/apiResponse");
+        const list = unwrapPageData(res).content;
         const mapped = list.map((w) => ({
           id: w.id ?? w.warehouseId ?? w.code,
           label: w.name
@@ -310,11 +311,11 @@ export default function ViewInventory() {
           size,
         },
       });
-      const data = response.data;
-      const content = Array.isArray(data?.content) ? data.content : [];
-      setRows(content);
-      setTotalPages(data?.totalPages || 0);
-      setTotalElements(data?.totalElements || 0);
+      const { unwrapPageData } = await import("../../utils/apiResponse");
+      const data = unwrapPageData(response.data);
+      setRows(data.content);
+      setTotalPages(data.totalPages || 0);
+      setTotalElements(data.totalElements || 0);
     } catch (e) {
       console.error("Fetch view inventory failed", e);
       setRows([]);
@@ -349,7 +350,9 @@ export default function ViewInventory() {
 
         results.forEach((pr, idx) => {
           if (pr.status !== "fulfilled" || !pr.value) return;
-          const d = pr.value.data;
+          const raw = pr.value.data;
+          const d = raw?.status !== undefined && raw?.data != null ? raw.data : raw;
+          if (!d) return;
 
           // PMS image fallback (already FULL URL)
           const pmsId = d.productMappingId;

@@ -2,14 +2,14 @@ import React from "react";
 import { Row, Col, Form } from "react-bootstrap";
 import SectionHeader from "../Shared/SectionHeader";
 
-const PrimaryDetails = ({ shgData, whatsappMobile, setWhatsappMobile }) => {
+const PrimaryDetails = ({ shgData,whatsappMobile, setWhatsappMobile }) => {
   const srlm = shgData?.srlm || {};
   const location = srlm.location || {};
 
   // Mobile number from API (can come from two possible fields)
   //const existingMobile = shgData?.newMobileNumber || srlm.mobileNo;
   const existingMobile = whatsappMobile || srlm.mobileNo || "";
-  console.log("shgData", shgData);
+console.log("shgData",shgData)
   return (
     <>
       <SectionHeader title="Primary Details " />
@@ -64,26 +64,26 @@ const PrimaryDetails = ({ shgData, whatsappMobile, setWhatsappMobile }) => {
               defaultValue={existingMobile || ""}
              // ✅ Disable if data already exists
             />
-          </Form.Group> */}
+          </Form.Group> */} 
           <Form.Group>
-            <Form.Label>Alternate Number / WhatsApp Number</Form.Label>
-            <Form.Control
-              type="text"
-              placeholder="Alternate Number / WhatsApp Number"
-              defaultValue={existingMobile || ""}
-              maxLength={10}
-              //  Only digits allowed
-              onInput={(e) => {
-                //e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
-                const val = e.target.value.replace(/\D/g, "").slice(0, 10);
+          <Form.Label>Alternate Number / WhatsApp Number</Form.Label>
+          <Form.Control
+          type="text"
+          placeholder="Alternate Number / WhatsApp Number"
+          defaultValue={existingMobile || ""}
+          maxLength={10}
+         //  Only digits allowed
+          onInput={(e) => {
+          //e.target.value = e.target.value.replace(/\D/g, "").slice(0, 10);
+           const val = e.target.value.replace(/\D/g, "").slice(0, 10);
                 setWhatsappMobile(val);
-              }}
-              //  Browser-level 10 digit validation
-              pattern="[6-9][0-9]{9}"
-              title="Mobile number must be 10 digits starting with 6, 7, 8 or 9"
-            />
+           }}
+         //  Browser-level 10 digit validation
+         pattern="[6-9][0-9]{9}"
+         title="Mobile number must be 10 digits starting with 6, 7, 8 or 9"
+           />
           </Form.Group>
-        </Col>
+          </Col>
 
         {/* राज्य */}
         <Col md={4}>
@@ -93,7 +93,7 @@ const PrimaryDetails = ({ shgData, whatsappMobile, setWhatsappMobile }) => {
               type="text"
               value="Madhya Pradesh"
               readOnly
-              style={{ backgroundColor: "#e9ecef" }}
+              style={{ backgroundColor: "#e9ecef" }}  
             />
           </Form.Group>
         </Col>
@@ -104,11 +104,7 @@ const PrimaryDetails = ({ shgData, whatsappMobile, setWhatsappMobile }) => {
             <Form.Label>District</Form.Label>
             <Form.Control
               type="text"
-              value={
-                location.district?.demoGraphyNameEnglish ||
-                srlm?.districtName ||
-                ""
-              }
+              value={location.district?.demoGraphyNameEnglish ||  srlm?.districtName || "" }
               readOnly
               style={{ backgroundColor: "#e9ecef" }}
             />
@@ -121,9 +117,7 @@ const PrimaryDetails = ({ shgData, whatsappMobile, setWhatsappMobile }) => {
             <Form.Label>Block</Form.Label>
             <Form.Control
               type="text"
-              value={
-                location.block?.demoGraphyNameEnglish || srlm?.blockName || ""
-              }
+              value={location.block?.demoGraphyNameEnglish || srlm?.blockName || ""}
               readOnly
               style={{ backgroundColor: "#e9ecef" }}
             />

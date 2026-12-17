@@ -63,6 +63,8 @@ function WishlistPage() {
                 discountPercent={item.discountPercent}
                 quantityAvailable={item.quantityAvailable ?? 0}
                 image={item.imageUrl1 ? `${API_URL}${item.imageUrl1}` : undefined}
+                shgGroupName={item.shgGroupName}
+                districtName={item.districtName}
               />
             </Col>
           ))}

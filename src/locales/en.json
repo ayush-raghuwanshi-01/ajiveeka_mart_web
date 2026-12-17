@@ -29,6 +29,11 @@
         "outOfStock": "Out of stock",
         "addToCart": "Add to Cart",
         "buyNow": "Buy Now",
+        "buyOnAmazon": "Buy on Amazon",
+        "buyOnFlipkart": "Buy on Flipkart",
+        "findOnMarketplace": "Also find this product on",
+        "visitWarehouse": "Visit warehouse to buy",
+        "warehouseOfficer": "Warehouse officer",
         "logout": "Logout",
         "ok":"OK",
         "addedToCart":"Added To Cart"

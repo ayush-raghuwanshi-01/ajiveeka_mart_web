@@ -6,7 +6,23 @@ import { toast } from "react-toastify";
 import "react-toastify/dist/ReactToastify.css";
 import axios from "axios";
 import Swal from "sweetalert2";
-import { FaEye, FaEyeSlash } from "react-icons/fa";
+import { unwrapPincodeLookup } from "../utils/apiResponse";
+import {
+  STRONG_PASSWORD_REGEX,
+  STRONG_PASSWORD_MESSAGE,
+  PINCODE_REGEX,
+  ADDRESS_REGEX,
+  INDIAN_MOBILE_REGEX,
+  rejectPasswordSameAsIdentifiers,
+} from "../utils/validationConstants";
+
+const MIN_DOB = "1950-01-01";
+/** Canonical: at least 18 years old (intern fixed 2020-01-01 was unsafe) */
+const MAX_DOB = (() => {
+  const d = new Date();
+  d.setFullYear(d.getFullYear() - 18);
+  return d.toISOString().split("T")[0];
+})();
 
 const Signup = () => {
   const isValidationNeeded = true;
@@ -27,15 +43,6 @@ const Signup = () => {
   const [resendTimer, setResendTimer] = useState(0);
   const [mobile, setMobile] = useState("");
   const [otp, setOtp] = useState("");
-  // Minimum wait before customer OTP verification
-  const [verifyOtpTimer, setVerifyOtpTimer] = useState(0);
-
-  // Independent password visibility controls
-  const [showPassword, setShowPassword] = useState(false);
-  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
-
-  const MIN_DOB = "1950-01-01";
-  const MAX_DOB = "2020-01-01";
 
   const [isDistrictLoading, setIsDistrictLoading] = useState(false);
 
@@ -94,43 +101,6 @@ const Signup = () => {
     return () => clearInterval(timer);
   }, [resendTimer]);
 
-  // Keep Permanent Address in sync while "Same as Present" is checked
-  useEffect(() => {
-    if (!sameAsPresent) return;
-    setPermanentPostOffices(presentPostOffices);
-    setFormData((p) => ({
-      ...p,
-      permanentPinCode: p.presentPinCode,
-      permanentStateName: p.presentStateName,
-      permanentDistrictName: p.presentDistrictName,
-      permanentDistrict: p.presentDistrict,
-      permanentState: p.presentState,
-      permanentFullAddress: p.presentFullAddress,
-      permanentPostOfficeName: p.presentPostOfficeName,
-    }));
-  }, [
-    sameAsPresent,
-    presentPostOffices,
-    formData.presentPinCode,
-    formData.presentStateName,
-    formData.presentDistrictName,
-    formData.presentDistrict,
-    formData.presentState,
-    formData.presentFullAddress,
-    formData.presentPostOfficeName,
-  ]);
-
-  // Customer OTP verification countdown
-  useEffect(() => {
-    if (verifyOtpTimer <= 0) return;
-
-    const timer = setTimeout(() => {
-      setVerifyOtpTimer((prev) => Math.max(prev - 1, 0));
-    }, 1000);
-
-    return () => clearTimeout(timer);
-  }, [verifyOtpTimer]);
-
   //convert String to Title case
   const toTitleCase = (str = "") => {
     return str
@@ -175,21 +145,21 @@ const Signup = () => {
 
       const url = `${process.env.REACT_APP_API_URL}/department/pincode/${pin}`;
       const res = await axios.get(url);
-      const data = res.data;
+      const { ok, message, payload } = unwrapPincodeLookup(res.data);
 
-      if (!data || String(data.status).toLowerCase() !== "success") {
-        toast.error(data?.message || "Invalid pincode");
+      if (!ok || !payload) {
+        toast.error(message || "Invalid pincode");
         if (type === "present") resetPresentAddressDerived();
         else resetPermanentAddressDerived();
         return;
       }
 
-      const districtId = data.districtId;
+      const districtId = payload.districtId;
 
-      const stateName = data.state || "";
-      const districtName = data.district || "";
-      const postOffices = Array.isArray(data.postOffices)
-        ? data.postOffices
+      const stateName = payload.state || "";
+      const districtName = payload.district || "";
+      const postOffices = Array.isArray(payload.postOffices)
+        ? payload.postOffices
         : [];
 
       if (type === "present") {
@@ -246,69 +216,59 @@ const Signup = () => {
 
   // Step 2 Validation (City removed)
   const validateStep2 = () => {
-    if (!formData.firstName) return "Please enter First Name";
-    const firstName = formData.firstName.trim();
-    const lastName = formData.lastName.trim();
+    const firstName = (formData.firstName || "").trim();
+    const lastName = (formData.lastName || "").trim();
+    const email = (formData.email || "").trim().toLowerCase();
+    const presentPinCode = (formData.presentPinCode || "").trim();
+    const permanentPinCode = (formData.permanentPinCode || "").trim();
+    const presentAddress = (formData.presentFullAddress || "").trim();
+    const permanentAddress = (formData.permanentFullAddress || "").trim();
 
-    if (firstName.length < 2 || firstName.length > 50) {
+    if (!firstName) return "Please enter First Name";
+    if (firstName.length < 2 || firstName.length > 50)
       return "First Name must contain 2 to 50 characters";
-    }
-
-    if (lastName && (lastName.length < 2 || lastName.length > 50)) {
+    if (lastName && (lastName.length < 2 || lastName.length > 50))
       return "Last Name must contain 2 to 50 characters";
-    }
     if (!formData.gender) return "Please select Gender";
     if (!formData.dob) return "Please select Date of Birth";
-    if (formData.dob < MIN_DOB || formData.dob > MAX_DOB) {
-      return "Date of Birth must be between 01/01/1950 and 01/01/2020";
-    }
+    if (formData.dob < MIN_DOB || formData.dob > MAX_DOB)
+      return "Date of Birth must be on or after 01/01/1950 and you must be at least 18 years old";
 
-    const email = formData.email.trim().toLowerCase();
-    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
-
-    if (email.length < 5 || email.length > 254) {
+    const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[A-Za-z]{2,}$/;
+    if (!email) return "Please enter Email";
+    if (email.length < 5 || email.length > 254)
       return "Email must contain 5 to 254 characters";
-    }
+    if (!emailRegex.test(email)) return "Invalid Email format";
 
-    if (!emailRegex.test(email)) {
-      return "Invalid Email format";
-    }
-
-    // Present
-    if (!formData.presentPinCode) return "Please enter Present Pin Code";
-    if (formData.presentPinCode.length !== 6)
-      return "Present Pin Code must be 6 digits";
+    if (!presentPinCode) return "Please enter Present Pin Code";
+    if (!PINCODE_REGEX.test(presentPinCode))
+      return "Present Pin Code must be a valid 6-digit pincode";
     if (!formData.presentStateName)
       return "Please fetch Present State by entering Pin Code";
     if (!formData.presentDistrictName)
       return "Please fetch Present District by entering Pin Code";
     if (!formData.presentPostOfficeName)
       return "Please select Present Post Office";
-    if (!formData.presentFullAddress) return "Please enter Present Address";
-    if (
-      formData.presentFullAddress.trim().length < 5 ||
-      formData.presentFullAddress.trim().length > 250
-    ) {
+    if (!presentAddress) return "Please enter Present Address";
+    if (presentAddress.length < 5 || presentAddress.length > 250)
       return "Present Address must contain 5 to 250 characters";
-    }
+    if (!ADDRESS_REGEX.test(presentAddress))
+      return "Present Address contains invalid characters";
 
-    // Permanent
-    if (!formData.permanentPinCode) return "Please enter Permanent Pin Code";
-    if (formData.permanentPinCode.length !== 6)
-      return "Permanent Pin Code must be 6 digits";
+    if (!permanentPinCode) return "Please enter Permanent Pin Code";
+    if (!PINCODE_REGEX.test(permanentPinCode))
+      return "Permanent Pin Code must be a valid 6-digit pincode";
     if (!formData.permanentStateName)
       return "Please fetch Permanent State by entering Pin Code";
     if (!formData.permanentDistrictName)
       return "Please fetch Permanent District by entering Pin Code";
     if (!formData.permanentPostOfficeName)
       return "Please select Permanent Post Office";
-    if (!formData.permanentFullAddress) return "Please enter Permanent Address";
-    if (
-      formData.permanentFullAddress.trim().length < 5 ||
-      formData.permanentFullAddress.trim().length > 250
-    ) {
+    if (!permanentAddress) return "Please enter Permanent Address";
+    if (permanentAddress.length < 5 || permanentAddress.length > 250)
       return "Permanent Address must contain 5 to 250 characters";
-    }
+    if (!ADDRESS_REGEX.test(permanentAddress))
+      return "Permanent Address contains invalid characters";
 
     if (!formData.consent) return "Please accept the disclaimer to continue";
     return null;
@@ -490,13 +450,11 @@ const Signup = () => {
                     value={mobile}
                     onChange={(e) => {
                       const value = e.target.value;
-                      if (!/^\d{0,10}$/.test(value)) return; // digits only, max 10
+                      if (!/^\d{0,10}$/.test(value)) return;
                       if (value.length > 0 && !/^[6-9]/.test(value)) {
                         toast.error(
                           "Mobile number must start with 6, 7, 8 or 9",
-                          {
-                            toastId: "mobile-start-error", // prevents duplicate toasts
-                          },
+                          { toastId: "mobile-start-error" },
                         );
                         return;
                       }
@@ -513,9 +471,9 @@ const Signup = () => {
                     disabled={resendTimer > 0}
                     style={{ height: "38px", width: "25%" }}
                     onClick={async () => {
-                      if (mobile.length !== 10) {
+                      if (!INDIAN_MOBILE_REGEX.test(mobile)) {
                         toast.error(
-                          "Please enter a valid 10-digit mobile number!",
+                          "Please enter a valid 10-digit mobile number starting with 6, 7, 8 or 9!",
                         );
                         return;
                       }
@@ -531,27 +489,24 @@ const Signup = () => {
                         );
 
                         const data = await response.json();
+                        const flag = data?.data?.flag ?? data?.flag;
+                        const msg =
+                          data?.message ||
+                          data?.errorMessage ||
+                          data?.successMessage;
 
-                        if (data.flag === true) {
-                          toast.error(data.errorMessage);
+                        if (flag === true || data.status === false) {
+                          toast.error(msg || "This mobile number is already registered.");
                           setIsOtpSent(false);
                           return;
                         }
 
-                        if (response.ok) {
-                          toast.success(
-                            data.successMessage || "OTP sent successfully!",
-                          );
-
+                        if (response.ok && data.status === true) {
+                          toast.success(msg || "OTP sent successfully!");
                           setResendTimer(120);
-                          setVerifyOtpTimer(30);
-                          setOtp("");
-                          setOtpValidated(false);
                           setIsOtpSent(true);
                         } else {
-                          toast.error(
-                            data.errorMessage || "Failed to send OTP!",
-                          );
+                          toast.error(msg || "Failed to send OTP!");
                           setIsOtpSent(false);
                         }
                       } catch (error) {
@@ -631,14 +586,8 @@ const Signup = () => {
                       variant="success"
                       className="ms-2 px-3"
                       style={{ height: "38px" }}
-                      disabled={!isOtpSent || verifyOtpTimer > 0}
+                      disabled={!isOtpSent}
                       onClick={async () => {
-                        if (verifyOtpTimer > 0) {
-                          toast.warning(
-                            `Please wait ${verifyOtpTimer} seconds before validating OTP.`,
-                          );
-                          return;
-                        }
                         if (otp.length < 4) {
                           toast.error("Please enter valid OTP!");
                           return;
@@ -696,13 +645,16 @@ const Signup = () => {
                           );
 
                           const data = await response.json();
-
-                          if (data.successMessage) {
+                          const ok =
+                            data.status === true || !!data.successMessage;
+                          if (ok) {
                             toast.success("OTP Validated Successfully!");
                             setOtpValidated(true);
                           } else {
                             toast.error(
-                              data.errorMessage || "OTP verification failed!",
+                              data.message ||
+                                data.errorMessage ||
+                                "OTP verification failed!",
                             );
                             setOtpValidated(false);
                           }
@@ -711,9 +663,7 @@ const Signup = () => {
                         }
                       }}
                     >
-                      {verifyOtpTimer > 0
-                        ? `Wait ${verifyOtpTimer}s`
-                        : "Validate"}
+                      Validate
                     </Button>
                   </Col>
                 </Row>
@@ -745,7 +695,6 @@ const Signup = () => {
                       type="text"
                       placeholder="Enter first name"
                       value={formData.firstName}
-                      minLength={2}
                       maxLength={50}
                       onChange={(e) => {
                         const value = e.target.value;
@@ -763,7 +712,6 @@ const Signup = () => {
                       type="text"
                       placeholder="Enter last name"
                       value={formData.lastName}
-                      minLength={2}
                       maxLength={50}
                       onChange={(e) => {
                         const value = e.target.value;
@@ -821,8 +769,6 @@ const Signup = () => {
                       type="email"
                       placeholder="Enter email"
                       value={formData.email}
-                      minLength={5}
-                      maxLength={254}
                       onChange={(e) =>
                         setFormData({ ...formData, email: e.target.value })
                       }
@@ -947,17 +893,19 @@ const Signup = () => {
                   rows={2}
                   placeholder="Enter full address"
                   value={formData.presentFullAddress}
-                  minLength={5}
-                  maxLength={250}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setFormData((p) => ({ ...p, presentFullAddress: value }));
-                  }}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      presentFullAddress: e.target.value,
+                    })
+                  }
                   onBlur={() =>
-                    setFormData((p) => ({
-                      ...p,
-                      presentFullAddress: toTitleCase(p.presentFullAddress),
-                    }))
+                    setFormData({
+                      ...formData,
+                      presentFullAddress: toTitleCase(
+                        formData.presentFullAddress,
+                      ),
+                    })
                   }
                 />
               </Form.Group>
@@ -983,19 +931,6 @@ const Signup = () => {
                         permanentState: p.presentState,
                         permanentFullAddress: p.presentFullAddress,
                         permanentPostOfficeName: p.presentPostOfficeName,
-                      }));
-                    } else {
-                      // clear everything in Permanent Address
-                      setPermanentPostOffices([]);
-                      setFormData((p) => ({
-                        ...p,
-                        permanentPinCode: "",
-                        permanentStateName: "",
-                        permanentDistrictName: "",
-                        permanentDistrict: "",
-                        permanentState: "",
-                        permanentFullAddress: "",
-                        permanentPostOfficeName: "",
                       }));
                     }
                   }}
@@ -1107,16 +1042,19 @@ const Signup = () => {
                   rows={2}
                   placeholder="Enter full address"
                   value={formData.permanentFullAddress}
-                  disabled={sameAsPresent}
-                  onChange={(e) => {
-                    const value = e.target.value;
-                    setFormData((p) => ({ ...p, permanentFullAddress: value }));
-                  }}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      permanentFullAddress: e.target.value,
+                    })
+                  }
                   onBlur={() =>
-                    setFormData((p) => ({
-                      ...p,
-                      permanentFullAddress: toTitleCase(p.permanentFullAddress),
-                    }))
+                    setFormData({
+                      ...formData,
+                      permanentFullAddress: toTitleCase(
+                        formData.permanentFullAddress,
+                      ),
+                    })
                   }
                 />
               </Form.Group>
@@ -1165,15 +1103,15 @@ const Signup = () => {
               onSubmit={(e) => {
                 e.preventDefault();
 
-                const strongPasswordRegex =
-                  /^(?=.*[A-Z])(?=.*\d)(?=.*[!@#$%^&*()_\-+=<>?/{}[\]~]).{8,64}$/;
-
                 if (!formData.password)
                   return toast.error("Password cannot be blank!");
-                if (!strongPasswordRegex.test(formData.password))
-                  return toast.error(
-                    "Password must be at least 8 characters long, include uppercase, lowercase, number, and special character!",
-                  );
+                const sameIdErr = rejectPasswordSameAsIdentifiers(
+                  formData.password,
+                  { email: formData.email, mobile },
+                );
+                if (sameIdErr) return toast.error(sameIdErr);
+                if (!STRONG_PASSWORD_REGEX.test(formData.password))
+                  return toast.error(STRONG_PASSWORD_MESSAGE);
                 if (!formData.confirmPassword)
                   return toast.error("Confirm Password cannot be blank!");
                 if (formData.password !== formData.confirmPassword)
@@ -1195,75 +1133,37 @@ const Signup = () => {
 
               <Form.Group className="mb-3">
                 <Form.Label>Password *</Form.Label>
-
-                <div className="input-group">
-                  <Form.Control
-                    required
-                    type={showPassword ? "text" : "password"}
-                    placeholder="Enter password"
-                    value={formData.password || ""}
-                    minLength={8}
-                    maxLength={64}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        password: e.target.value,
-                      })
-                    }
-                  />
-
-                  <Button
-                    type="button"
-                    className="sp-eye-btn"
-                    onClick={() => setShowPassword((prev) => !prev)}
-                    aria-label={
-                      showPassword ? "Hide password" : "Show password"
-                    }
-                    title={showPassword ? "Hide password" : "Show password"}
-                  >
-                    {showPassword ? <FaEyeSlash /> : <FaEye />}
-                  </Button>
-                </div>
+                <Form.Control
+                  required
+                  type="password"
+                  placeholder="Enter password"
+                  value={formData.password || ""}
+                  onChange={(e) =>
+                    setFormData({ ...formData, password: e.target.value })
+                  }
+                  minLength={8}
+                  maxLength={64}
+                />
               </Form.Group>
 
               <Form.Group className="mb-3">
                 <Form.Label>Confirm Password *</Form.Label>
-
-                <div className="input-group">
-                  <Form.Control
-                    required
-                    type={showConfirmPassword ? "text" : "password"}
-                    placeholder="Confirm password"
-                    value={formData.confirmPassword}
-                    minLength={8}
-                    maxLength={64}
-                    onChange={(e) =>
-                      setFormData({
-                        ...formData,
-                        confirmPassword: e.target.value,
-                      })
-                    }
-                  />
-
-                  <Button
-                    type="button"
-                    className="sp-eye-btn"
-                    onClick={() => setShowConfirmPassword((prev) => !prev)}
-                    aria-label={
-                      showConfirmPassword
-                        ? "Hide confirm password"
-                        : "Show confirm password"
-                    }
-                    title={
-                      showConfirmPassword
-                        ? "Hide confirm password"
-                        : "Show confirm password"
-                    }
-                  >
-                    {showConfirmPassword ? <FaEyeSlash /> : <FaEye />}
-                  </Button>
-                </div>
+                <Form.Control
+                  required
+                  type="password"
+                  placeholder="Confirm password"
+                  value={formData.confirmPassword}
+                  onChange={(e) =>
+                    setFormData({
+                      ...formData,
+                      confirmPassword: e.target.value,
+                    })
+                  }
+                  minLength={8}
+                  maxLength={64}
+                />
               </Form.Group>
+
               <div className="d-flex justify-content-between align-items-center">
                 <Button variant="secondary" onClick={handlePrev}>
                   Back

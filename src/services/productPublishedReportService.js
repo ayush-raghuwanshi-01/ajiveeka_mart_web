@@ -1,4 +1,5 @@
 import api from "./api";
+import { unwrapPageData } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -19,24 +20,15 @@ export const productMemberTypes = [
   { id: "Individual", name: "Individual" },
   { id: "Group", name: "Group" },
 ];
-const API_FINANCIAL_YEARS = `${BASE}/api/financial-year/list`;
-
 export const fetchFinancialYears = async () => {
-  try {
-    const { data } = await api.get(API_FINANCIAL_YEARS, {
-      withCredentials: true,
-    });
-
-    return Array.isArray(data)
-      ? data.map((fy) => ({
-          id: fy.id,
-          year: fy.financialYear,
-        }))
-      : [];
-  } catch (err) {
-    console.error("Fetch Financial Years Error:", err);
-    return [];
-  }
+  const { fetchFinancialYears: shared } = await import(
+    "./shgRegistrationReportService"
+  );
+  const list = await shared();
+  return list.map((fy) => ({
+    id: fy.value,
+    year: fy.year || fy.label,
+  }));
 };
 /** Normalize Product row */
 const normalizeProductRow = (row) => ({
@@ -69,26 +61,30 @@ export const fetchProductPublishedReport = async ({
     page,
     size,
     ...(sortField && sortOrder ? { sort: `${sortField},${sortOrder}` } : {}),
-    ...(fyId ? { fyId } : {}), // <--- send fyId to backend
+    ...(fyId !== null &&
+    fyId !== undefined &&
+    fyId !== "" &&
+    Number.isFinite(Number(fyId))
+      ? { fyId: Number(fyId) }
+      : {}),
     ...(shgName ? { shgName } : {}),
     ...(status !== undefined && status !== null ? { status } : {}),
     ...(memberType ? { memberType } : {}),
   };
 
   try {
-    const { data = {} } = await api.get(API_PRODUCT_PUBLISHED_REPORT, {
+    const { data: body } = await api.get(API_PRODUCT_PUBLISHED_REPORT, {
       params,
       withCredentials: true,
     });
+    const page = unwrapPageData(body);
 
     return {
-      list: Array.isArray(data.content)
-        ? data.content.map(normalizeProductRow)
-        : [],
-      totalRecords: data.totalElements ?? 0,
-      totalPages: data.totalPages ?? 0,
-      pageNumber: data.number ?? 0,
-      pageSize: data.size ?? 0,
+      list: page.content.map(normalizeProductRow),
+      totalRecords: page.totalElements ?? 0,
+      totalPages: page.totalPages ?? 0,
+      pageNumber: page.page ?? 0,
+      pageSize: page.size ?? 0,
     };
   } catch (err) {
     console.error("Fetch Product Published Report Error:", err);

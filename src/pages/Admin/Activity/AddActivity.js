@@ -23,6 +23,14 @@ import {
   fetchActivityById,
 } from "../../../features/ManageActivity/ManageActivitySlice";
 
+// ---------- Validation constants ----------
+const MAX = {
+  name: 50,
+  metaTitle: 70,
+  metaKeywords: 200,
+  metaDescription: 300,
+};
+
 const AddActivity = () => {
   const navigate = useNavigate();
   const location = useLocation();
@@ -278,6 +286,7 @@ const AddActivity = () => {
                   <Form.Control
                     type="text"
                     value={activityName}
+                    maxLength={MAX.name}
                     onChange={(e) => setActivityName(e.target.value)}
                     required
                   />
@@ -310,6 +319,7 @@ const AddActivity = () => {
                   <Form.Control
                     type="text"
                     value={metaTitle}
+                    maxLength={MAX.metaTitle}
                     onChange={(e) => setMetaTitle(e.target.value)}
                   />
                 </Form.Group>
@@ -321,6 +331,7 @@ const AddActivity = () => {
                   <Form.Control
                     type="text"
                     value={metaKeywords}
+                    maxLength={MAX.metaKeywords}
                     onChange={(e) => setMetaKeywords(e.target.value)}
                   />
                 </Form.Group>
@@ -337,6 +348,7 @@ const AddActivity = () => {
                     as="textarea"
                     rows={3}
                     value={metaDescription}
+                    maxLength={MAX.metaDescription}
                     onChange={(e) => setMetaDescription(e.target.value)}
                   />
                 </Form.Group>

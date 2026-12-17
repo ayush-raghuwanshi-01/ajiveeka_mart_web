@@ -3,7 +3,8 @@ import { useState, useEffect, useCallback, useRef } from "react";
 export const usePaginatedData = (
   fetchApi,
   defaultSortField = "name",
-  fetchFullExportApi = null
+  fetchFullExportApi = null,
+  { initialPageSize = 5 } = {}
 ) => {
   const [data, setData] = useState([]);
   const [search, setSearch] = useState("");
@@ -11,7 +12,7 @@ export const usePaginatedData = (
 
   const [sortField, setSortField] = useState(defaultSortField);
   const [sortOrder, setSortOrder] = useState("asc");
-  const [pageSize, setPageSize] = useState(5);
+  const [pageSize, setPageSize] = useState(initialPageSize);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalRecords, setTotalRecords] = useState(0);
 

@@ -1,8 +1,17 @@
 import api from "./api";
 
+/** Dual-read: ApiResponse.data or legacy bare body */
+function unwrapBody(body) {
+  if (body != null && typeof body === "object" && "status" in body) {
+    return body.data;
+  }
+  return body;
+}
+
 export const getEligibleFailedPayments = async () => {
   const response = await api.get("/api/sanctionOrder/failedPayments/eligible");
-  return response?.data || [];
+  const payload = unwrapBody(response?.data);
+  return Array.isArray(payload) ? payload : [];
 };
 
 export const createRetrySanctionOrder = async (payload) => {
@@ -36,5 +45,5 @@ export const createRetrySanctionOrder = async (payload) => {
     }
   );
 
-  return response?.data;
+  return unwrapBody(response?.data);
 };

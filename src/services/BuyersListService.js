@@ -1,4 +1,5 @@
 import api from "./api";
+import { unwrapPageData } from "../utils/apiResponse";
 
 const API_URL = `${process.env.REACT_APP_API_URL}/department/fetchBuyersList`;
 
@@ -43,13 +44,11 @@ export const fetchBuyersList = async ({
       params,
       // withCredentials: true,
     });
-  
-    
+    // Dual-read: PageData.content / legacy aaData|data
+    const page = unwrapPageData(response.data);
     return {
-      data: response.data?.data || [],
-      totalRecords: response.data?.totalRecords || 0,
-      
-
+      data: page.content || [],
+      totalRecords: page.totalElements || 0,
     };
   } catch (error) {
     console.error("Error fetching buyers list:", error);

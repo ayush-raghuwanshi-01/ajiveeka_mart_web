@@ -1,4 +1,5 @@
 import api from '../services/api';
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -16,10 +17,7 @@ const SORT_FIELD_MAP = {
   status: 4,
 };
 
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalRecords ?? resp.iTotalDisplayRecords ?? 0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 const buildParams = ({
   search = "",
@@ -77,7 +75,9 @@ const fetchAllActivitiesForExport = async (options = {}) => {
 const fetchActivityCategories = async () => {
   try {
     const { data } = await api.get(FETCH_ACTIVITY_CATEGORIES, { withCredentials: true });
-    return data ?? [];
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(data);
+    return Array.isArray(payload) ? payload : [];
   } catch (err) {
     console.error("Fetch Activity Categories Error", err);
     return [];
@@ -97,8 +97,10 @@ export const fetchActivitySubCategories = async (categoryId) => {
       { withCredentials: true }
     );
 
-    console.log("Subcategories fetched:", data);
-    return data ?? [];
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(data);
+    console.log("Subcategories fetched:", payload);
+    return Array.isArray(payload) ? payload : [];
   } catch (err) {
     console.error("Fetch Activity Subcategories Error", err);
     return [];
@@ -122,14 +124,25 @@ export const saveActivity = async (payload) => {
     }
   );
 
-  return data;
+  const { normalizeMutationResponse } = await import("../utils/apiResponse");
+  const result = normalizeMutationResponse(data);
+  if (!result.ok) {
+    throw { errorMessage: result.message, message: result.message };
+  }
+  return { ...data, successMessage: result.message, status: true };
 };
 
 
 export const fetchActivityById = async (id) => {
   try {
     const response = await api.get(`${EDIT_FETCH}/${id}`);
-    return response.data;
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    // dual-read: envelope.data or legacy bare bean
+    try {
+      return unwrapApiResponse(response.data) ?? response.data;
+    } catch {
+      return response.data;
+    }
   } catch (error) {
     console.error("Error fetching activity:", error);
     throw error;
@@ -150,7 +163,12 @@ export const editActivity = async (payload) => {
       withCredentials: true,
       headers: { "Content-Type": "multipart/form-data" },
     });
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     throw err?.response?.data ?? err?.message ?? err;
   }

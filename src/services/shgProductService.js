@@ -1,19 +1,24 @@
 // src/services/shgProductService.js
 
 import api from "./api";
+import { unwrapApiResponse } from "../utils/apiResponse";
 
 const API = process.env.REACT_APP_API_URL || "";
 
-// Fetch product mapping (pmsId) → product_master_id
-export const getProductByPmsId = (pmsId) => {
-  return api.get(`${API}/api/inventory/${pmsId}`); //api change
+// Fetch inventory by id (storefront PDP). Normalizes ApiResponse envelope.
+export const getProductByPmsId = async (pmsId) => {
+  const res = await api.get(`${API}/api/inventory/${pmsId}`);
+  const payload = unwrapApiResponse(res.data);
+  return { ...res, data: payload ?? res.data };
 };
 
-// Fetch product master
-export const getProductMasterById = (productMasterId) => {
-  return api.get(
+// Fetch product master. Normalizes ApiResponse envelope.
+export const getProductMasterById = async (productMasterId) => {
+  const res = await api.get(
     `${API}/mpmart/fetchSHGProductDetailsValue/${productMasterId}`
-  ); //api change
+  );
+  const payload = unwrapApiResponse(res.data);
+  return { ...res, data: payload ?? res.data };
 };
 
 /**
@@ -160,14 +165,16 @@ export async function fetchSHGProductDetails({
     }
   }
 
-  const data = resp?.data || {};
-  const rawList = Array.isArray(data.aaData) ? data.aaData : [];
+  const { unwrapPageData } = await import("../utils/apiResponse");
+  // Dual-read: PageData.content, legacy aaData, or bare array
+  const pageData = unwrapPageData(resp?.data);
+  const rawList = Array.isArray(pageData.content) ? pageData.content : [];
   const normalized = rawList.map((row) => normalizeRow(row, API));
 
   return {
     list: normalized,
-    minLimit: data.minLimit ?? offset,
-    maxLimit: data.maxLimit ?? limit,
-    totalRecords: data.totalRecords ?? normalized.length,
+    minLimit: offset,
+    maxLimit: limit,
+    totalRecords: pageData.totalElements ?? normalized.length,
   };
 }

@@ -11,19 +11,22 @@ const [data, setData] = useState("");
 const api = async () => {
   try {
     const response = await axios.get(`${API_BASE}/home/homeDetails`);
-    setData(response.data);
-    
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(response.data);
+    setData(payload && typeof payload === "object" ? payload : response.data);
   } catch (error) {
     console.error(error);
   }
-   
 }
 
 const fetchFaqs = async () => {
     try {
       const response = await axios.get(`${API_BASE}/home/faqsall`);
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      const faqsPayload = unwrapApiResponse(response.data);
+      const faqsList = Array.isArray(faqsPayload) ? faqsPayload : [];
       // Filter active FAQs and sort by id DESC
-      const activeFaqs = response.data
+      const activeFaqs = faqsList
         .filter(faq => faq.isActive)
         .sort((a, b) => b.id - a.id);
       setFaqs(activeFaqs);

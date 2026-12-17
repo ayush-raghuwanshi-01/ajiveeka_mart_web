@@ -45,21 +45,17 @@ const mapApiItemToRow = (item) => ({
 const OrderSummaryReport = () => {
   const firstRun = useRef(true);
 const [financialYears, setFinancialYears] = useState([]);
-useEffect(() => {
-  const loadFy = async () => {
-    const fyList = await fetchFinancialYears();
-    setFinancialYears(fyList);
-
-    // default select first FY
-    if (fyList.length > 0) {
-      setFilterFy(fyList[0].value);
-    }
-  };
-
-  loadFy();
-}, []);
   /** ---------------- Filters ---------------- */
-  const [filterFy, setFilterFy] = useState(""); // Financial Year
+  const [filterFy, setFilterFy] = useState(""); // Financial Year (numeric id)
+
+  useEffect(() => {
+    const loadFy = async () => {
+      const fyList = await fetchFinancialYears();
+      setFinancialYears(fyList);
+      // Do not auto-select — avoids double fetch (empty then fyId) on mount
+    };
+    loadFy();
+  }, []);
   const [filterStatus, setFilterStatus] = useState("");
   const [filterOrderId, setFilterOrderId] = useState("");
   const [showReasonModal, setShowReasonModal] = useState(false);
@@ -212,7 +208,7 @@ useEffect(() => {
       },
       // orderId filter removed as per original
     }),
-    [filterFy, filterStatus]
+    [financialYears, filterFy, filterStatus]
   );
 
   /** ---------------- UI ---------------- */

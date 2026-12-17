@@ -9,6 +9,13 @@ import { useLocation, useNavigate } from "react-router-dom";
 import Swal from "sweetalert2";
 import { useTranslation } from "react-i18next";
 import { fetchBranchesByIfsc, fetchCustomerBankDetails, fetchWcdBanks, saveCustomerBankDetails, setDefaultCustomerBankDetails } from "../services/customerBankDetailsService";
+import {
+  IFSC_REGEX,
+  ACCOUNT_NO_REGEX,
+  isRepeatedDigitAccount,
+  escapeHtml,
+  validateImageFile,
+} from "../utils/validationConstants";
 
 const BASE_URL = process.env.REACT_APP_API_URL;
 const IMAGE_URL = process.env.REACT_APP_IMAGE_BASE_URL;
@@ -191,6 +198,14 @@ const OrderHistory = () => {
         Swal.fire("Validation", "Please enter IFSC code.", "warning");
         return;
       }
+      if (!IFSC_REGEX.test(bankForm.ifscCode.trim().toUpperCase())) {
+        Swal.fire(
+          "Validation",
+          "Please enter a valid IFSC code (for example SBIN0001234).",
+          "warning",
+        );
+        return;
+      }
 
       if (!bankForm.accountNo.trim()) {
         Swal.fire("Validation", "Please enter account number.", "warning");
@@ -202,6 +217,15 @@ const OrderHistory = () => {
           "Validation",
           "Account number must be at least 9 digits.",
           "warning"
+        );
+        return;
+      }
+      const acct = bankForm.accountNo.trim();
+      if (!ACCOUNT_NO_REGEX.test(acct) || isRepeatedDigitAccount(acct)) {
+        Swal.fire(
+          "Validation",
+          "Please enter a valid account number (9 to 18 digits, not all the same digit).",
+          "warning",
         );
         return;
       }
@@ -375,7 +399,7 @@ const handleRetryToPayment = async (order) => {
     try {
       setLoadingCustomer(true);
       const r = await api.get(`${API_URL}/mpmartv/getCustomerDetailsForEditPage`, { params:{userId}, withCredentials:true });
-      if (r.data.status === "success") setCustomerDetails(r.data.data);
+      if (r.data.status === true) setCustomerDetails(r.data.data);
     } catch(e){ console.error(e); } finally { setLoadingCustomer(false); }
   };
 
@@ -417,14 +441,31 @@ useEffect(() => {
   }, [user]);
 
   /* ── fetch cancellation & return reasons ── */
-  useEffect(()=>{ api.get(`${BASE_URL}/api/cancellation/cancellation-reasons`).then(r=>{ if(r.data?.status==="success") setCancellationReasons(r.data.data||[]); }).catch(console.error); },[]);
-  useEffect(()=>{ api.get(`${BASE_URL}/api/cancellation/return-reasons`).then(r=>{ if(r.data?.status==="success") setReturnReasons(r.data.data||[]); }).catch(console.error); },[]);
+  useEffect(()=>{ api.get(`${BASE_URL}/api/cancellation/cancellation-reasons`).then(r=>{ const ok=r.data?.status===true||r.data?.status==="success"; if(ok) setCancellationReasons(r.data.data||[]); }).catch(console.error); },[]);
+  useEffect(()=>{ api.get(`${BASE_URL}/api/cancellation/return-reasons`).then(r=>{ const ok=r.data?.status===true||r.data?.status==="success"; if(ok) setReturnReasons(r.data.data||[]); }).catch(console.error); },[]);
 
   /* ── shipping address ── */
-  useEffect(()=>{ const id=selectedOrder?.id; if(!id) return; api.get(`${API_URL}/api/invoice/${id}`).then(r=>setShippingAddress(r.data.data.shipToAddress)).catch(console.error); },[selectedOrder]);
+  useEffect(()=>{
+    const id=selectedOrder?.id;
+    if(!id) return;
+    api.get(`${API_URL}/api/invoice/${id}`).then(async (r)=>{
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      let invoice = null;
+      try { invoice = unwrapApiResponse(r.data); } catch { invoice = r.data?.data ?? null; }
+      setShippingAddress(invoice?.shipToAddress);
+    }).catch(console.error);
+  },[selectedOrder]);
 
   /* ── item count ── */
-  useEffect(()=>{ if(!selectedOrder?.id) return; api.get(`/api/orders/${selectedOrder.id}`).then(r=>setItemCount(r.data.items?.length||0)).catch(console.error); },[selectedOrder?.id]);
+  useEffect(()=>{
+    if(!selectedOrder?.id) return;
+    api.get(`/api/orders/${selectedOrder.id}`).then(async (r)=>{
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      let order = null;
+      try { order = unwrapApiResponse(r.data); } catch { order = r.data?.data ?? r.data; }
+      setItemCount(order?.items?.length || 0);
+    }).catch(console.error);
+  },[selectedOrder?.id]);
 
   /* ── order item details ── */
   useEffect(()=>{
@@ -471,14 +512,22 @@ useEffect(() => {
   const handleRatingClick=(v)=>setRating(v);
   const removeImage=(i)=>setReviewImages(reviewImages.filter((_,idx)=>idx!==i));
   const handleImageUpload=(e)=>{
-    const files=Array.from(e.target.files);
-    if(reviewImages.length+files.length>2){alert("Max 2 images"); return;}
+    const files=Array.from(e.target.files||[]);
+    if(reviewImages.length+files.length>2){alert("Max 2 images"); e.target.value=""; return;}
+    for(const f of files){
+      const err=validateImageFile(f,{types:["image/jpeg","image/png","image/webp"]});
+      if(err){alert(err); e.target.value=""; return;}
+    }
     setReviewImages(p=>[...p,...files]);
   };
   const loadOrderItemDetails=async(items)=>{
     try{
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
       const rs=await Promise.all(items.map(i=>api.get(`${BASE_URL}/mpmart/fetchSHGProductDetailsValue/${i.productId}`)));
-      setOrderItemDetails(rs.map(r=>r.data));
+      setOrderItemDetails(rs.map(r=>{
+        try { return unwrapApiResponse(r.data) ?? r.data; }
+        catch { return r.data?.data ?? r.data; }
+      }));
     }catch(e){console.error(e);}
   };
 
@@ -487,8 +536,8 @@ useEffect(() => {
     setOrders(mapOrdersToUi(updated));
   };
 
-  const swalCancelHtml=(reasons)=>`<select id="reasonSelect" class="swal2-select"><option value="">Select Reason</option>${reasons.map(r=>`<option value="${r.reasonId}" data-isother="${r.isOther}">${r.reasonText}</option>`).join("")}</select><textarea id="otherReason" class="swal2-textarea" placeholder="Enter other reason" style="display:none;"></textarea>`;
-  const swalPreconfirm=()=>{ const sel=document.getElementById("reasonSelect"); const ta=document.getElementById("otherReason"); const rid=sel.value; const io=sel.options[sel.selectedIndex].dataset.isother==="true"; if(!rid){Swal.showValidationMessage("Please select reason");return false;} if(io&&!ta.value.trim()){Swal.showValidationMessage("Please enter other reason");return false;} return{reasonId:rid,otherReason:io?ta.value:null}; };
+  const swalCancelHtml=(reasons)=>`<select id="reasonSelect" class="swal2-select"><option value="">Select Reason</option>${(reasons||[]).map(r=>`<option value="${escapeHtml(r.reasonId)}" data-isother="${escapeHtml(r.isOther)}">${escapeHtml(r.reasonText)}</option>`).join("")}</select><textarea id="otherReason" maxLength="250" class="swal2-textarea" placeholder="Enter other reason" style="display:none;"></textarea>`;
+  const swalPreconfirm=()=>{ const sel=document.getElementById("reasonSelect"); const ta=document.getElementById("otherReason"); const rid=sel.value; const io=sel.options[sel.selectedIndex].dataset.isother==="true"; if(!rid){Swal.showValidationMessage("Please select reason");return false;} if(io&&!ta.value.trim()){Swal.showValidationMessage("Please enter other reason");return false;} if(io&&ta.value.trim().length<5){Swal.showValidationMessage("Reason must be at least 5 characters");return false;} if(io&&ta.value.length>250){Swal.showValidationMessage("Reason must not exceed 250 characters");return false;} return{reasonId:rid,otherReason:io?ta.value:null}; };
   const swalDidOpen=()=>{ const sel=document.getElementById("reasonSelect"); const ta=document.getElementById("otherReason"); sel.addEventListener("change",()=>{ta.style.display=sel.options[sel.selectedIndex].dataset.isother==="true"?"block":"none";}); };
 
   const handleFullOrderCancel=async(item)=>{
@@ -534,12 +583,25 @@ useEffect(() => {
     Swal.fire({title:"Not Available",text:"Refund service is currently not available",icon:"info",confirmButtonColor:"#ff4081"});
   };
   const submitReview=async()=>{
-    if(!rating||!review){alert("Please add rating and review");return;}
+    if(!rating||!review.trim()){alert("Please add rating and review");return;}
+    if(!Number.isInteger(rating)||rating<1||rating>5){alert("Rating must be between 1 and 5");return;}
+    if(review.trim().length<10){alert("Review must be at least 10 characters");return;}
+    if(review.trim().length>500){alert("Review must not exceed 500 characters");return;}
     if(reviewImages.length>2){alert("Max 2 images");return;}
+    if(reviewImages.some(f=>!["image/jpeg","image/png","image/webp"].includes(f.type))){alert("Only JPG, PNG or WEBP images are allowed");return;}
+    if(reviewImages.some(f=>f.size>2*1024*1024)){alert("Each image must be smaller than 2 MB");return;}
     const ok=await Swal.fire({title:"Confirm",text:"Submit this review?",icon:"question",showCancelButton:true,confirmButtonText:"Yes",confirmButtonColor:"#ff4081",cancelButtonColor:"#7f7e7e"});
     if(!ok.isConfirmed) return;
     const fd=new FormData(); fd.append("orderItemId",selectedOrder.itemId); fd.append("rating",rating); fd.append("description",review); reviewImages.forEach(img=>fd.append("images",img));
-    try{ await api.post(`${BASE_URL}/feedback/submitFeedback`,fd,{headers:{"Content-Type":"multipart/form-data"}}); alert("Feedback submitted!"); setRating(0);setReview("");setReviewImages([]); setExistingFeedback({rating,description:review,images1:[]}); }catch(e){console.error(e);alert("Failed to submit feedback");}
+    try{
+      const r=await api.post(`${BASE_URL}/feedback/submitFeedback`,fd,{headers:{"Content-Type":"multipart/form-data"}});
+      const { normalizeMutationResponse }=await import("../utils/apiResponse");
+      const result=normalizeMutationResponse(r.data);
+      if(!result.ok){ alert(result.message||"Failed to submit feedback"); return; }
+      alert(result.message||"Feedback submitted!");
+      setRating(0);setReview("");setReviewImages([]);
+      setExistingFeedback({rating,description:review,images1:[]});
+    }catch(e){console.error(e);alert("Failed to submit feedback");}
   };
 
   /* ══════════════════════════════════════════════════
@@ -892,7 +954,7 @@ useEffect(() => {
                       </div>
                       <textarea className="oh-review-textarea" rows={3} placeholder="Write your review..."
                         value={review} onChange={e=>setReview(e.target.value)}/>
-                      <input type="file" multiple accept="image/*" onChange={handleImageUpload} className="oh-review-file"/>
+                      <input type="file" multiple accept=".jpg,.jpeg,.png,.webp" onChange={handleImageUpload} className="oh-review-file"/>
                       <small className="oh-review-hint">Max 2 images</small>
                       <div className="oh-review-preview">
                         {reviewImages.map((img,index)=>(

@@ -9,7 +9,12 @@ export const fetchItemCancellationId = async (orderId, orderItemId) => {
     const res = await api.get(`${BASE_URL}/api/cancellation/item/${orderId}/${orderItemId}`, {
         withCredentials: true
     });
-    return res.data.data; // returns item_cancel_id
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    try {
+      return unwrapApiResponse(res.data); // item_cancel_id
+    } catch {
+      return res.data?.data ?? null;
+    }
 };
 
 // export const fetchCancellationId = async (orderId) => {

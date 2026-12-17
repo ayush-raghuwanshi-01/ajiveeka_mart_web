@@ -16,6 +16,12 @@ import { setCurrentOrder } from "../store/orderSlice";
 import api from "../services/api";
 import Swal from "sweetalert2";
 import axios from "axios";
+import { unwrapPincodeLookup } from "../utils/apiResponse";
+import {
+  PINCODE_REGEX,
+  ADDRESS_REGEX,
+  MAX_CART_QTY,
+} from "../utils/validationConstants";
 import {
   FaShoppingCart,
   FaArrowLeft,
@@ -131,16 +137,16 @@ function Cart() {
       setIsPresentPinLoading(true);
       const url = `${process.env.REACT_APP_API_URL}/department/pincode/${pin}`;
       const res = await axios.get(url);
-      const data = res.data;
-      if (!data || String(data.status).toLowerCase() !== "success") {
-        toast.error(data?.message || "Invalid pincode");
+      const { ok, message, payload } = unwrapPincodeLookup(res.data);
+      if (!ok || !payload) {
+        toast.error(message || "Invalid pincode");
         resetPresentAddressDerived();
         return;
       }
-      const districtId = data.districtId || "";
-      const stateName = data.state || "";
-      const districtName = data.district || "";
-      const postOffices = Array.isArray(data.postOffices) ? data.postOffices : [];
+      const districtId = payload.districtId || "";
+      const stateName = payload.state || "";
+      const districtName = payload.district || "";
+      const postOffices = Array.isArray(payload.postOffices) ? payload.postOffices : [];
       setPresentPostOffices(postOffices);
       setFormData((p) => ({
         ...p,
@@ -163,6 +169,29 @@ function Cart() {
   const handleSaveNewAddress = async () => {
     if (!formData.presentPinCode || !formData.presentPostOfficeName || !formData.presentFullAddress) {
       toast.error("Please fill all required fields");
+      return;
+    }
+    if (!PINCODE_REGEX.test(formData.presentPinCode)) {
+      toast.error("Please enter a valid 6-digit pincode");
+      return;
+    }
+    if (!formData.presentStateName || !formData.presentDistrictName) {
+      toast.error(
+        "State and district are filled from the pincode. Please enter a valid pincode.",
+      );
+      return;
+    }
+    const addressText = formData.presentFullAddress.trim();
+    if (addressText.length < 10 || addressText.length > 250) {
+      toast.error("Address must be between 10 and 250 characters");
+      return;
+    }
+    if (!ADDRESS_REGEX.test(addressText)) {
+      toast.error("Address contains invalid characters");
+      return;
+    }
+    if (addresses.length >= 10) {
+      toast.error("You can save a maximum of 10 addresses");
       return;
     }
     try {
@@ -208,6 +237,10 @@ function Cart() {
     if (!Number.isFinite(newQty) || newQty < 1) newQty = 1;
     const currentItem = displayItems.find((item) => item.id === inventoryId);
     const prevQty = currentItem ? currentItem.quantity : 0;
+    if (newQty > MAX_CART_QTY) {
+      toast.error(`Quantity cannot exceed ${MAX_CART_QTY} per item`);
+      return;
+    }
     if (buyNowItem) {
       setBuyNowItem((prev) => ({ ...prev, quantity: newQty }));
       return;
@@ -332,13 +365,28 @@ function Cart() {
       let url = `${APP_URL}/mpmart/createOrderFromCart/${isCOD}`;
       if (selectedAddressId != null) url += `?shippingAddressId=${selectedAddressId}`;
       const orderRes = await api.post(url, {}, { withCredentials: true });
-      setOrderData(orderRes.data);
-      dispatch(setCurrentOrder(orderRes.data));
-      Swal.fire({ title: "Success", text: "Order placed successfully with Cash on Delivery", icon: "success", confirmButtonText: "OK", confirmButtonColor: "#ff4081" })
+      const { unwrapApiResponse, normalizeMutationResponse } = await import("../utils/apiResponse");
+      const mutation = normalizeMutationResponse(orderRes.data);
+      if (!mutation.ok) {
+        toast.error(mutation.message || "Unable to create order. Please try again later.");
+        return;
+      }
+      // Store order payload (not full envelope) — same as buy-now / UniPayButton
+      let orderPayload = null;
+      try {
+        orderPayload = unwrapApiResponse(orderRes.data);
+      } catch {
+        orderPayload = orderRes.data?.data ?? null;
+      }
+      setOrderData(orderPayload);
+      dispatch(setCurrentOrder(orderPayload));
+      Swal.fire({ title: "Success", text: mutation.message || "Order placed successfully with Cash on Delivery", icon: "success", confirmButtonText: "OK", confirmButtonColor: "#ff4081" })
         .then((result) => { if (result.isConfirmed) { dispatch(clearCart()); navigate("/orderhistory"); } });
     } catch (error) {
-      if (error.response && error.response.data?.errorCode === "INSUFFICIENT_STOCK") {
-        const { inventoryId, availableQty } = error.response.data;
+      const body = error.response?.data;
+      const stock = body?.data && typeof body.data === "object" ? body.data : {};
+      if (stock?.errorCode === "INSUFFICIENT_STOCK") {
+        const { inventoryId, availableQty } = stock;
         const failedItem = displayItems.find((item) => item.id === inventoryId || item.inventoryId === inventoryId);
         const productName = failedItem ? failedItem.name : "selected product";
         toast.error(`Quantity selected for "${productName}" exceeds available stock. Available quantity: ${availableQty}`);
@@ -361,8 +409,20 @@ function Cart() {
       setIsPlacingOrder(true);
       const payload = { inventoryId: buyNowItem.id, quantity: buyNowItem.quantity, paymentMode: 1, shippingAddressId: selectedAddressId };
       const res = await api.post(`${APP_URL}/mpmart/buyNow/createOrder`, payload, { withCredentials: true });
-      dispatch(setCurrentOrder(res.data.data));
-      Swal.fire({ title: "Success", text: "Order placed successfully with Cash on Delivery", icon: "success", confirmButtonText: "OK", confirmButtonColor: "#ff4081" })
+      const { unwrapApiResponse, normalizeMutationResponse } = await import("../utils/apiResponse");
+      const mutation = normalizeMutationResponse(res.data);
+      if (!mutation.ok) {
+        toast.error(mutation.message || "Unable to place order");
+        return;
+      }
+      let orderPayload = null;
+      try {
+        orderPayload = unwrapApiResponse(res.data);
+      } catch {
+        orderPayload = res.data?.data ?? null;
+      }
+      dispatch(setCurrentOrder(orderPayload));
+      Swal.fire({ title: "Success", text: mutation.message || "Order placed successfully with Cash on Delivery", icon: "success", confirmButtonText: "OK", confirmButtonColor: "#ff4081" })
         .then((result) => { if (result.isConfirmed) { dispatch(clearCart()); navigate("/orderhistory"); } });
     } catch (error) {
       toast.error(error.response?.data?.message || "Unable to place order");
@@ -412,7 +472,12 @@ function Cart() {
           return;
         }
       } catch (error) {
-        Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Item is out of stock" });
+        const body = error?.response?.data;
+        Swal.fire({
+          icon: "error",
+          title: "Stock Issue",
+          text: body?.message || "Item is out of stock",
+        });
         return;
       }
       if (paymentMode === "COD") {
@@ -431,7 +496,12 @@ function Cart() {
         return;
       }
     } catch (error) {
-      Swal.fire({ icon: "error", title: "Stock Issue", text: error?.response?.data?.message || "Some items are out of stock" });
+      const body = error?.response?.data;
+      Swal.fire({
+        icon: "error",
+        title: "Stock Issue",
+        text: body?.message || "Some items are out of stock",
+      });
       return;
     }
     if (paymentMode === "COD") {

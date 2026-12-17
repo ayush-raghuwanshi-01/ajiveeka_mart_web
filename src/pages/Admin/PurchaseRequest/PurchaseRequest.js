@@ -154,11 +154,6 @@ const PurchaseProductList = () => {
     setSelectedRow(null);
   };
 
- useEffect(() => {
-  setPageSize(10);
-}, []);
-
-
   /** Load District dropdown */
   useEffect(() => {
     const loadDistricts = async () => {
@@ -197,7 +192,7 @@ const PurchaseProductList = () => {
         totalRecords: response.totalRecords,
       };
     },
-    [dispatch, filterOrderStatus, filterItemStatus, filterDistrict],
+    [dispatch, filterOrderStatus, filterItemStatus],
   );
 
   /** Export Full Data */
@@ -234,7 +229,9 @@ const PurchaseProductList = () => {
     error,
     fetchFullData,
     setFilters,
-  } = usePaginatedData(fetchProductApi, "orderId", fetchFullExportApi);
+  } = usePaginatedData(fetchProductApi, "orderId", fetchFullExportApi, {
+    initialPageSize: 10,
+  });
 
   /** Refresh table on filter change */
   useEffect(() => {
@@ -435,12 +432,19 @@ const PurchaseProductList = () => {
               `${API_BASE}/api/orders/updateOrderItemStatus`,
               payload,
             );
+            const { normalizeMutationResponse } = await import(
+              "../../../utils/apiResponse"
+            );
+            const result = normalizeMutationResponse(response.data);
+            if (!result.ok) {
+              throw new Error(result.message || "Failed to update status");
+            }
 
             handleModalClose();
             setRefreshFlag((prev) => prev + 1);
           } catch (error) {
             console.error("Failed to update order item status", error);
-            alert("Failed to update order item status");
+            alert(error?.message || "Failed to update order item status");
           }
         }}
       />

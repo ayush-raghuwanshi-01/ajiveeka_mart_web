@@ -12,8 +12,15 @@ import {
 import {
   FaStar,
   FaStarHalfAlt,
-  FaRegStar
+  FaRegStar,
+  FaUsers,
+  FaMapMarkerAlt,
 } from "react-icons/fa";
+import {
+  getAmazonSearchUrl,
+  getFlipkartSearchUrl,
+  openMarketplaceSearch,
+} from "../utils/marketplaceLinks";
 
 const ProductQuickView = ({ productId, inventoryId, onClose }) => {
   const [product, setProduct] = useState(null);
@@ -51,12 +58,13 @@ const ProductQuickView = ({ productId, inventoryId, onClose }) => {
           `${process.env.REACT_APP_API_URL}/mpmart/fetchSHGProductDetailsValue/${productId}`
         );
 
-        const p = response.data;
+        const { unwrapApiResponse } = await import("../utils/apiResponse");
+        const p = unwrapApiResponse(response.data) || response.data;
 
         const response2 = await axios.get(
           `${process.env.REACT_APP_API_URL}/api/inventory/${inventoryId}`
         );
-        const p2 = response2.data
+        const p2 = unwrapApiResponse(response2.data) || response2.data;
         // console.log("p2 response", p2)
 
         const images = [
@@ -83,6 +91,14 @@ const ProductQuickView = ({ productId, inventoryId, onClose }) => {
 
          rating: p2.avgRating || 0,
 reviews: p2.totalReviews || 0,
+          shgGroupName: p2.shgGroupName || null,
+          districtName: p2.districtName || null,
+          wareHouseName: p2.wareHouseName || null,
+          warehouseAddress: p2.warehouseAddress || null,
+          warehouseCity: p2.warehouseCity || null,
+          warehousePincode: p2.warehousePincode || null,
+          warehouseContactPerson: p2.warehouseContactPerson || null,
+          warehouseContactMobile: p2.warehouseContactMobile || null,
 
           description: p.metaDescription || "No description available.",
           images: images.length ? images : [DEFAULT_IMG],
@@ -168,6 +184,26 @@ reviews: p2.totalReviews || 0,
           <h5 className="fw-bold text-dark">{product.name}</h5>
           <h6 className="text-muted mb-2">{product.category}</h6>
 
+          {(product.shgGroupName || product.districtName) && (
+            <div className="pqv-shg-strip" aria-label="Self Help Group">
+              <div className="pqv-shg-icon" aria-hidden="true">
+                <FaUsers />
+              </div>
+              <div>
+                <span className="pqv-shg-eyebrow">Self Help Group</span>
+                {product.shgGroupName && (
+                  <span className="pqv-shg-name">{product.shgGroupName}</span>
+                )}
+                {product.districtName && (
+                  <span className="pqv-shg-district">
+                    <FaMapMarkerAlt size={10} style={{ color: "#1a7a4a" }} />
+                    {product.districtName}
+                  </span>
+                )}
+              </div>
+            </div>
+          )}
+
           <div className="d-flex align-items-center mb-2 flex-wrap">
             {renderStars(product.rating)}
             <span className="ms-2 text-muted small">
@@ -211,6 +247,77 @@ reviews: p2.totalReviews || 0,
           <p className="text-secondary" style={{ fontSize: "0.95rem" }}>
             {product.description}
           </p>
+
+          <div className="pqv-marketplace-row">
+            <button
+              type="button"
+              className="pd-mkt-btn pd-mkt-amazon"
+              onClick={() =>
+                openMarketplaceSearch(getAmazonSearchUrl(product.name))
+              }
+            >
+              <span className="pd-mkt-mark" aria-hidden="true">a</span>
+              <span className="pd-mkt-copy">
+                <span className="pd-mkt-title">Amazon</span>
+                <span className="pd-mkt-sub">Buy on Amazon</span>
+              </span>
+              <span className="pd-mkt-arrow" aria-hidden="true">↗</span>
+            </button>
+            <button
+              type="button"
+              className="pd-mkt-btn pd-mkt-flipkart"
+              onClick={() =>
+                openMarketplaceSearch(getFlipkartSearchUrl(product.name))
+              }
+            >
+              <span className="pd-mkt-mark" aria-hidden="true">ƒ</span>
+              <span className="pd-mkt-copy">
+                <span className="pd-mkt-title">Flipkart</span>
+                <span className="pd-mkt-sub">Buy on Flipkart</span>
+              </span>
+              <span className="pd-mkt-arrow" aria-hidden="true">↗</span>
+            </button>
+          </div>
+
+          {(product.warehouseAddress || product.warehouseContactMobile) && (
+            <div className="pd-warehouse-block pqv-warehouse-block">
+              <p className="pd-marketplace-label">Visit warehouse to buy</p>
+              {product.wareHouseName && (
+                <div className="pd-wh-name">{product.wareHouseName}</div>
+              )}
+              {(product.warehouseAddress ||
+                product.warehouseCity ||
+                product.warehousePincode) && (
+                <div className="pd-wh-address">
+                  {[
+                    product.warehouseAddress,
+                    product.warehouseCity,
+                    product.warehousePincode,
+                  ]
+                    .filter(Boolean)
+                    .join(", ")}
+                </div>
+              )}
+              {(product.warehouseContactPerson ||
+                product.warehouseContactMobile) && (
+                <div className="pd-wh-contact">
+                  {product.warehouseContactPerson && (
+                    <span className="pd-wh-officer">
+                      {product.warehouseContactPerson}
+                    </span>
+                  )}
+                  {product.warehouseContactMobile && (
+                    <a
+                      className="pd-wh-phone"
+                      href={`tel:${product.warehouseContactMobile}`}
+                    >
+                      {product.warehouseContactMobile}
+                    </a>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="mt-3">
             <Badge bg="light" text="dark" className="me-2 mb-2">

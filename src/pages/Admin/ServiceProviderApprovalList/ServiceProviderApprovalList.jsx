@@ -53,7 +53,8 @@ const swalCustomStyle = `
         }
       );
 
-      const { aaData, iTotalRecords } = res.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { aaData, iTotalRecords } = unwrapDataTable(res.data);
 
       const mapped = (aaData || []).map((item, idx) => ({
 
@@ -214,7 +215,7 @@ permanentStateName:
 
     try {
 
-      await api.post(
+      const res = await api.post(
         "/department/updateServiceProviderApproval",
         {
           id: activeRow.id,
@@ -225,10 +226,15 @@ permanentStateName:
               : "",
         }
       );
+      const { normalizeMutationResponse } = await import("../../../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        throw new Error(result.message || "Something went wrong");
+      }
 
       Swal.fire(
         "Success",
-        "Status updated successfully",
+        result.message || "Status updated successfully",
         "success"
       );
 
@@ -240,6 +246,7 @@ permanentStateName:
 
       Swal.fire(
         "Error",
+        err?.message ||
         err?.response?.data?.message ||
         "Something went wrong",
         "error"

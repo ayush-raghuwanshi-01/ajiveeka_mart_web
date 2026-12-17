@@ -15,9 +15,11 @@ import {
   FaSearch, FaShoppingCart, FaTimes, FaClipboardList,
   FaGlobe, FaChevronDown, FaWheelchair, FaUser,
   FaUserPlus, FaHome, FaLayerGroup, FaRegCircle,
-  FaThLarge, FaCog, FaBorderAll, FaShoppingBag,
-  FaCoffee, FaLeaf, FaUserCircle, FaBolt, FaTag, FaListUl,
-  FaSun, FaMoon, FaHeart
+  FaThLarge, FaBorderAll, FaShoppingBag,
+  FaCoffee, FaLeaf, FaUserCircle, FaBolt, FaTag,
+  FaSun, FaMoon, FaHeart, FaPalette, FaGem, FaGift,
+  FaBoxOpen, FaStore, FaFeatherAlt, FaFire, FaCube,
+  FaHandHoldingHeart, FaSeedling, FaSprayCan, FaMapMarkedAlt,
 } from "react-icons/fa";
 import { useWishlist } from "../context/WishlistContext";
 import { getCategories } from "../services/categoryService";
@@ -27,6 +29,44 @@ import { useSelector } from "react-redux";
 import { useTranslation } from "react-i18next";
 import { clearCart, deleteCartFromBackend } from "../store/cartSlice";
 import { useLocation, useNavigate, Link } from "react-router-dom";
+
+/** Curated craft/marketplace icons — any new category gets a stable pick from this set. */
+const DYNAMIC_CAT_ICONS = [
+  FaPalette,
+  FaGem,
+  FaSeedling,
+  FaGift,
+  FaBoxOpen,
+  FaStore,
+  FaFeatherAlt,
+  FaFire,
+  FaCube,
+  FaHandHoldingHeart,
+  FaSprayCan,
+  FaShoppingBag,
+  FaLeaf,
+  FaBorderAll,
+  FaTag,
+  FaBolt,
+];
+
+function hashToIconIndex(key) {
+  const s = String(key ?? "cat");
+  let h = 0;
+  for (let i = 0; i < s.length; i++) {
+    h = (h << 5) - h + s.charCodeAt(i);
+    h |= 0;
+  }
+  return Math.abs(h) % DYNAMIC_CAT_ICONS.length;
+}
+
+function renderCatIcon(Icon) {
+  return (
+    <span className="cat-icon-wrap" aria-hidden="true">
+      <Icon className="cat-icon" />
+    </span>
+  );
+}
 
 function NavBar() {
   const dispatch = useDispatch();
@@ -141,16 +181,43 @@ function NavBar() {
     }
   }, [location.state, dispatch]);
 
-  const getCategoryIcon = (name) => {
-    if (!name) return <FaThLarge className="me-2 cat-icon" />;
-    const lowerName = name.toLowerCase();
-    if (lowerName.includes("handloom")) return <FaBorderAll className="me-2 cat-icon" />;
-    if (lowerName.includes("fashion") || lowerName.includes("clothing")) return <FaShoppingBag className="me-2 cat-icon" />;
-    if (lowerName.includes("home") || lowerName.includes("kitchen")) return <FaCoffee className="me-2 cat-icon" />;
-    if (lowerName.includes("ayurveda") || lowerName.includes("health")) return <FaLeaf className="me-2 cat-icon" />;
-    if (lowerName.includes("electrical")) return <FaBolt className="me-2 cat-icon" />;
-    if (lowerName.includes("new category")) return <FaTag className="me-2 cat-icon" />;
-    return <FaListUl className="me-2 cat-icon" />; // fallback
+  /** Prefer known keywords; otherwise stable hash so new client categories still look intentional. */
+  const getCategoryIcon = (cat) => {
+    const name = (cat?.categoryName || "").toLowerCase();
+    const key = cat?.id ?? name;
+
+    if (name.includes("handloom") || name.includes("textile") || name.includes("cloth")) {
+      return renderCatIcon(FaBorderAll);
+    }
+    if (name.includes("fashion") || name.includes("clothing") || name.includes("apparel")) {
+      return renderCatIcon(FaShoppingBag);
+    }
+    if (name.includes("paint") || name.includes("art") || name.includes("tribal")) {
+      return renderCatIcon(FaPalette);
+    }
+    if (name.includes("metal") || name.includes("jewel") || name.includes("brass")) {
+      return renderCatIcon(FaGem);
+    }
+    if (name.includes("incense") || name.includes("agarbatti") || name.includes("agarbati")) {
+      return renderCatIcon(FaFire);
+    }
+    if (name.includes("terracot") || name.includes("pottery") || name.includes("clay")) {
+      return renderCatIcon(FaCube);
+    }
+    if (name.includes("home") || name.includes("kitchen")) {
+      return renderCatIcon(FaCoffee);
+    }
+    if (name.includes("ayurveda") || name.includes("health") || name.includes("medicinal")) {
+      return renderCatIcon(FaLeaf);
+    }
+    if (name.includes("food") || name.includes("agro") || name.includes("agricultur") || name.includes("seed")) {
+      return renderCatIcon(FaSeedling);
+    }
+    if (name.includes("electrical") || name.includes("gadget")) {
+      return renderCatIcon(FaBolt);
+    }
+
+    return renderCatIcon(DYNAMIC_CAT_ICONS[hashToIconIndex(key)]);
   };
 
   return (
@@ -299,27 +366,24 @@ function NavBar() {
             <Nav className="w-100 align-items-center flex-nowrap overflow-auto hide-scrollbar nav-links-container py-2 py-lg-0">
               {/* Nav Links */}
               <Nav.Link as={Link} to="/" className={`nav-item-link ${location.pathname === '/' ? 'active' : ''}`}>
-                <FaHome className="me-2 cat-icon" /> <span>{t("common.home")}</span>
+                {renderCatIcon(FaHome)} <span>{t("common.home")}</span>
               </Nav.Link>
 
               {categories.slice(0, 5).map((cat) => {
                 const isActive = location.pathname.includes(`/productlist/${cat.id}`);
-                return cat.childList?.length ? (
-                  <NavDropdown key={cat.id} title={<>{getCategoryIcon(cat.categoryName)} <span>{getName(cat)}</span></>} className={`nav-item-link dropdown-hover ${isActive ? 'active' : ''}`}>
-                    {cat.childList.map(sub => (
-                      <NavDropdown.Item as={Link} key={sub.id} to={`/productlist/${cat.id}/${sub.id}`} className="dropdown-submenu-item">
-                        {getName(sub)}
-                      </NavDropdown.Item>
-                    ))}
-                  </NavDropdown>
-                ) : (
-                  <Nav.Link as={Link} key={cat.id} to={`/productlist/${cat.id}`} className={`nav-item-link ${isActive ? 'active' : ''}`}>
-                    {getCategoryIcon(cat.categoryName)} <span>{getName(cat)}</span>
+                return (
+                  <Nav.Link
+                    as={Link}
+                    key={cat.id}
+                    to={`/productlist/${cat.id}`}
+                    className={`nav-item-link ${isActive ? "active" : ""}`}
+                  >
+                    {getCategoryIcon(cat)} <span>{getName(cat)}</span>
                   </Nav.Link>
                 );
               })}
-              {/* Collection */}
-              <NavDropdown title={<><FaThLarge className="me-2 cat-icon" /> <span>{t("common.collection")}</span></>} id="category-dropdown" className="nav-item-link dropdown-hover">
+              {/* Collection — all categories */}
+              <NavDropdown title={<>{renderCatIcon(FaLayerGroup)} <span>{t("common.collection")}</span></>} id="category-dropdown" className="nav-item-link dropdown-hover">
                 {categories.map(cat =>
                   cat.childList?.length ? (
                     <NavDropdown key={cat.id} title={getName(cat)} drop="end" className="dropdown-submenu-item has-child-menu">
@@ -338,7 +402,7 @@ function NavBar() {
               </NavDropdown>
 
               <Nav.Link as={Link} to="/odop" className={`nav-item-link ${location.pathname === '/odop' ? 'active' : ''}`}>
-                <FaCog className="me-2 cat-icon" /> <span>{t("common.odop")}</span>
+                {renderCatIcon(FaMapMarkedAlt)} <span>{t("common.odop")}</span>
               </Nav.Link>
             </Nav>
           </Navbar.Collapse>
@@ -485,17 +549,47 @@ function NavBar() {
           box-shadow: 0 4px 10px rgba(233, 30, 99, 0.2);
         }
 
+        .cat-icon-wrap {
+          display: inline-flex;
+          align-items: center;
+          justify-content: center;
+          width: 1.55rem;
+          height: 1.55rem;
+          margin-right: 0.4rem;
+          border-radius: 50%;
+          background: #f3f4f6;
+          flex-shrink: 0;
+          transition: background 0.2s ease, color 0.2s ease;
+        }
+
         .cat-icon {
-          color: #888;
-          font-size: 1.1rem;
+          margin: 0 !important;
+          color: #6b7280;
+          font-size: 0.78rem;
+        }
+
+        .nav-item-link.active .cat-icon-wrap {
+          background: rgba(255, 255, 255, 0.28);
         }
 
         .nav-item-link.active .cat-icon {
           color: #fff !important;
         }
 
+        .nav-item-link:hover .cat-icon-wrap {
+          background: #fce4ec;
+        }
+
         .nav-item-link:hover .cat-icon {
           color: #e91e63;
+        }
+
+        .nav-item-link.dropdown.active > a .cat-icon-wrap {
+          background: rgba(255, 255, 255, 0.28);
+        }
+
+        .nav-item-link.dropdown > a:hover .cat-icon-wrap {
+          background: #fce4ec;
         }
         
         .nav-item-link .nav-link {

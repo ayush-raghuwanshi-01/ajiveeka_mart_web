@@ -54,23 +54,22 @@ const CollectionReport = () => {
   /** ---------------- Financial Years ---------------- */
   const [financialYears, setFinancialYears] = useState([]);
 
+  /** ---------------- Filters ---------------- */
+  // Collection API expects year label (e.g. "2025-26"), not numeric id
+  const [filterFy, setFilterFy] = useState("");
+
   useEffect(() => {
     const loadFy = async () => {
       const fyList = await fetchFinancialYears();
-
-      setFinancialYears(fyList);
-
-      // Default select first FY
-      if (fyList.length > 0) {
-        setFilterFy(fyList[0].value);
-      }
+      setFinancialYears(
+        (fyList || []).map((fy) => ({
+          label: fy.label || fy.year,
+          value: fy.year || fy.label,
+        })),
+      );
     };
-
     loadFy();
   }, []);
-
-  /** ---------------- Filters ---------------- */
-  const [filterFy, setFilterFy] = useState("");
 
   /** ---------------- Paginated API ---------------- */
   const fetchCollectionApi = useCallback(

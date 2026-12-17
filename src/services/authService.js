@@ -118,7 +118,11 @@ export const resendLogin2fa = async (username) => {
 // ✅ Who am I? (session check)
 export const me = async () => {
   const { data } = await api.get(`/api/auth/me`);
-  return data; // if not logged in: { messageCode:"NOT_AUTHENTICATED", status:"FAIL" }
+  // Dual-read: ApiResponse {status:true,data:LoginResponse} or legacy LoginResponse
+  if (data && typeof data === "object" && "status" in data && typeof data.status === "boolean") {
+    return data.data ?? { messageCode: "NOT_AUTHENTICATED", status: "FAIL" };
+  }
+  return data; // legacy: { messageCode, status:"SUCCESS"|"FAIL", ... }
 };
 
 // ✅ Logout (API Call only)

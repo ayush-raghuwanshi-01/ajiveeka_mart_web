@@ -30,8 +30,9 @@ export default function ViewWarehousesPage() {
         },
       });
 
-      const data = res?.data || {};
-      setRows(Array.isArray(data.content) ? data.content : []);
+      const { unwrapPageData } = await import("../../../utils/apiResponse");
+      const data = unwrapPageData(res?.data);
+      setRows(data.content);
       setTotalRecords(Number(data.totalElements || 0));
     } catch (e) {
       console.error("Failed to fetch warehouses", e);
@@ -117,8 +118,8 @@ const tableData = useMemo(() => {
     const res = await api.get("/api/warehouses", {
       params: { page: 0, size: 10000 },
     });
-
-    return res?.data?.content || [];
+    const { unwrapPageData } = await import("../../../utils/apiResponse");
+    return unwrapPageData(res?.data).content;
   };
 
   return (

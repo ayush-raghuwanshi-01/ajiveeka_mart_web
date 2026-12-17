@@ -75,8 +75,8 @@ const ServicesApprovalList = () => {
         }
       );
 
-      const { aaData, iTotalRecords } =
-        response.data || {};
+      const { unwrapDataTable } = await import("../../../utils/apiResponse");
+      const { aaData, iTotalRecords } = unwrapDataTable(response.data);
 
       const mappedData = (aaData || []).map(
         (item, index) => ({

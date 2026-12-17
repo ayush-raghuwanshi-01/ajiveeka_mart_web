@@ -5,9 +5,29 @@ import { saveAs } from "file-saver";
 import jsPDF from "jspdf";
 import autoTable from "jspdf-autotable";
 import SectionHeader from "../../../components/Shared/SectionHeader";
+import api from "../../../services/api";
+import { unwrapPageData } from "../../../utils/apiResponse";
+
+const num = (v) => {
+  const n = Number(v);
+  return Number.isFinite(n) ? n : 0;
+};
+
+const mapMisRow = (row, idx) => ({
+  id: row.demography_id || row.index || idx + 1,
+  district: row.district || "-",
+  block: row.block || "-",
+  totalProductsUploaded: num(row.no_of_products ?? row.no_of_products_mapped),
+  registeredBuyers: num(row.no_of_registered_buyers),
+  totalOrdersReceived: num(row.product_purchase_request),
+  totalOrderAmount: num(row.product_purchase_amount),
+  ordersCompleted: num(row.product_purchase_completed),
+  amount: num(row.product_purchase_completed_amount),
+});
 
 const MpMartMis1Report = () => {
   const [data, setData] = useState([]);
+  const [allRows, setAllRows] = useState([]);
   const [search, setSearch] = useState("");
   const [sortField, setSortField] = useState("district");
   const [sortOrder, setSortOrder] = useState("asc");
@@ -18,150 +38,47 @@ const MpMartMis1Report = () => {
 
   const IMAGE_URL = process.env.REACT_APP_IMAGE_BASE_URL;
 
-  // Dummy data for demo
-  const dummyData = [
-    {
-      id: 1,
-      district: "District A",
-      block: "Block 1",
-      totalProductsUploaded: 100,
-      registeredBuyers: 20,
-      totalOrdersReceived: 50,
-      totalOrderAmount: 5000,
-      ordersCompleted: 45,
-      amount: 4500,
-    },
-    {
-      id: 2,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 3,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 4,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 5,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 6,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 7,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 8,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 9,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    },
-    {
-      id: 10,
-      district: "District B",
-      block: "Block 2",
-      totalProductsUploaded: 80,
-      registeredBuyers: 15,
-      totalOrdersReceived: 30,
-      totalOrderAmount: 3000,
-      ordersCompleted: 28,
-      amount: 2800,
-    }
-    // add more rows as needed
-  ];
-
-  // Fetch data function
-  const fetchData = useCallback(() => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     try {
-      let filtered = dummyData.filter(
-        (d) =>
-          d.district.toLowerCase().includes(search.toLowerCase()) ||
-          d.block.toLowerCase().includes(search.toLowerCase())
-      );
+      const iDisplayStart = (currentPage - 1) * pageSize;
+      const params = {
+        searchBoxVal: search || "",
+        iDisplayStart,
+        iDisplayLength: pageSize,
+        iSortCol_0: 0,
+        sSortDir_0: sortOrder,
+        mDataProp_0: sortField,
+      };
 
-      filtered.sort((a, b) => {
-        const valA = (a[sortField] || "").toString().toLowerCase();
-        const valB = (b[sortField] || "").toString().toLowerCase();
-        if (valA < valB) return sortOrder === "asc" ? -1 : 1;
-        if (valA > valB) return sortOrder === "asc" ? 1 : -1;
-        return 0;
-      });
-
-      setTotalRecords(filtered.length);
-      const start = (currentPage - 1) * pageSize;
-      setData(filtered.slice(start, start + pageSize));
+      const res = await api.get("/department/fetchMpMartMis1", { params });
+      const page = unwrapPageData(res.data);
+      const mapped = (page.content || []).map(mapMisRow);
+      setData(mapped);
+      setTotalRecords(page.totalElements || mapped.length);
     } catch (err) {
       console.error(err);
+      setData([]);
+      setTotalRecords(0);
     } finally {
       setLoading(false);
     }
   }, [search, sortField, sortOrder, currentPage, pageSize]);
 
-  // Reset to first page when search or pageSize changes
+  const fetchAllForExport = async () => {
+    const params = {
+      searchBoxVal: search || "",
+      iDisplayStart: 0,
+      iDisplayLength: Math.max(totalRecords, 100000),
+      iSortCol_0: 0,
+      sSortDir_0: sortOrder,
+      mDataProp_0: sortField,
+    };
+    const res = await api.get("/department/fetchMpMartMis1", { params });
+    const page = unwrapPageData(res.data);
+    return (page.content || []).map(mapMisRow);
+  };
+
   useEffect(() => {
     setCurrentPage(1);
   }, [search, pageSize]);
@@ -179,8 +96,10 @@ const MpMartMis1Report = () => {
     }
   };
 
-  const handleExportExcel = () => {
-    const worksheetData = dummyData.map((d, i) => ({
+  const handleExportExcel = async () => {
+    const rows = await fetchAllForExport();
+    setAllRows(rows);
+    const worksheetData = rows.map((d, i) => ({
       "#": i + 1,
       District: d.district,
       Block: d.block,
@@ -208,7 +127,8 @@ const MpMartMis1Report = () => {
     );
   };
 
-  const handleExportPDF = () => {
+  const handleExportPDF = async () => {
+    const rows = allRows.length ? allRows : await fetchAllForExport();
     const doc = new jsPDF("landscape");
     doc.setFontSize(16);
     doc.text("MpMart MIS Report", 14, 15);
@@ -225,7 +145,7 @@ const MpMartMis1Report = () => {
       "Amount (INR)",
     ];
 
-    const tableRows = dummyData.map((d, i) => [
+    const tableRows = rows.map((d, i) => [
       i + 1,
       d.district,
       d.block,
@@ -252,7 +172,6 @@ const MpMartMis1Report = () => {
   const startEntry = totalRecords === 0 ? 0 : (currentPage - 1) * pageSize + 1;
   const endEntry = Math.min(currentPage * pageSize, totalRecords);
 
-  // Pagination items
   const getPaginationItems = () => {
     const items = [];
     const maxPagesToShow = 5;
@@ -276,7 +195,6 @@ const MpMartMis1Report = () => {
     return items;
   };
 
-  // Calculate totals for numeric columns
   const totals = data.reduce(
     (acc, row) => {
       acc.totalProductsUploaded += row.totalProductsUploaded || 0;
@@ -422,31 +340,29 @@ const MpMartMis1Report = () => {
           <tbody>
             {loading ? (
               <tr>
-                <td colSpan="9">Loading...</td>
+                <td colSpan={9}>Loading...</td>
               </tr>
             ) : data.length === 0 ? (
               <tr>
-                <td colSpan="9">No records found</td>
+                <td colSpan={9}>No records found</td>
               </tr>
             ) : (
               <>
-                {data.map((d, index) => (
-                  <tr key={d.id}>
-                    <td>{(currentPage - 1) * pageSize + index + 1}</td>
-                    <td>{d.district}</td>
-                    <td>{d.block}</td>
-                    <td>{d.totalProductsUploaded}</td>
-                    <td>{d.registeredBuyers}</td>
-                    <td>{d.totalOrdersReceived}</td>
-                    <td>{d.totalOrderAmount}</td>
-                    <td>{d.ordersCompleted}</td>
-                    <td>{d.amount}</td>
+                {data.map((row, idx) => (
+                  <tr key={row.id || idx}>
+                    <td>{startEntry + idx}</td>
+                    <td>{row.district}</td>
+                    <td>{row.block}</td>
+                    <td>{row.totalProductsUploaded}</td>
+                    <td>{row.registeredBuyers}</td>
+                    <td>{row.totalOrdersReceived}</td>
+                    <td>{row.totalOrderAmount}</td>
+                    <td>{row.ordersCompleted}</td>
+                    <td>{row.amount}</td>
                   </tr>
                 ))}
-                <tr style={{ fontWeight: "bold", backgroundColor: "#f2f2f2" }}>
-                  <td>Total</td>
-                  <td>0.0</td>
-                  <td>0.0</td>
+                <tr className="fw-bold">
+                  <td colSpan={3}>Page totals</td>
                   <td>{totals.totalProductsUploaded}</td>
                   <td>{totals.registeredBuyers}</td>
                   <td>{totals.totalOrdersReceived}</td>
@@ -460,34 +376,24 @@ const MpMartMis1Report = () => {
         </Table>
       </div>
 
-      <div className="d-flex justify-content-between align-items-center mt-3 flex-wrap">
-        <div className="text-muted small mb-2 mb-md-0">
-          Showing <strong>{startEntry}</strong> to <strong>{endEntry}</strong> of{" "}
-          <strong>{totalRecords}</strong> entries
-        </div>
-
-        {totalPages > 1 && (
-          <Pagination className="mb-0 flex-wrap">
-            <Pagination.First
-              disabled={currentPage === 1}
-              onClick={() => setCurrentPage(1)}
-            />
+      <Row className="mt-3 align-items-center">
+        <Col>
+          Showing {startEntry} to {endEntry} of {totalRecords} entries
+        </Col>
+        <Col className="d-flex justify-content-end">
+          <Pagination>
             <Pagination.Prev
               disabled={currentPage === 1}
-              onClick={() => setCurrentPage((p) => p - 1)}
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
             />
             {getPaginationItems()}
             <Pagination.Next
               disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage((p) => p + 1)}
-            />
-            <Pagination.Last
-              disabled={currentPage === totalPages}
-              onClick={() => setCurrentPage(totalPages)}
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
             />
           </Pagination>
-        )}
-      </div>
+        </Col>
+      </Row>
     </div>
   );
 };

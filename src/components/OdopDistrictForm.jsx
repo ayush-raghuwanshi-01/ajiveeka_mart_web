@@ -48,10 +48,26 @@ export default function OdopDistrictForm() {
   /* ================= FETCH DISTRICTS ================= */
 
   useEffect(() => {
-    fetch(`${BASE_URL}/mpmart/fetchOdopData`)
-      .then(res => res.json())
-      .then(data => setDistricts(Array.isArray(data) ? data : []))
-      .catch(() => toast.error("Failed to load districts"));
+    (async () => {
+      try {
+        const res = await api.get("/mpmart/fetchOdopData");
+        const { unwrapApiResponse } = await import("../utils/apiResponse");
+        let list = [];
+        try {
+          const payload = unwrapApiResponse(res.data);
+          list = Array.isArray(payload) ? payload : [];
+        } catch {
+          list = Array.isArray(res.data?.data)
+            ? res.data.data
+            : Array.isArray(res.data)
+              ? res.data
+              : [];
+        }
+        setDistricts(list);
+      } catch {
+        toast.error("Failed to load districts");
+      }
+    })();
   }, []);
 
   /* ================= LOAD DATA ================= */
@@ -134,11 +150,16 @@ export default function OdopDistrictForm() {
 
     try {
       // Must use api client so Bearer token is sent — /mpmart/updateOdopData/** is authenticated.
-      await api.post(`/mpmart/updateOdopData/${selectedDistrict}`, fd);
-      toast.success("ODOP data saved successfully");
+      const res = await api.post(`/mpmart/updateOdopData/${selectedDistrict}`, fd);
+      const { normalizeMutationResponse } = await import("../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        throw new Error(result.message || "Error while saving data");
+      }
+      toast.success(result.message || "ODOP data saved successfully");
       setInitialFormData(formData);
-    } catch {
-      toast.error("Error while saving data");
+    } catch (err) {
+      toast.error(err?.message || "Error while saving data");
     } finally {
       setSaving(false);
     }

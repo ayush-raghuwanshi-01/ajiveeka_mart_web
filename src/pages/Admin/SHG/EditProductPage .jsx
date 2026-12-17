@@ -1,6 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import api from "../../../services/api";
+import { unwrapApiResponse } from "../../../utils/apiResponse";
+import { validateImageFile, AMOUNT_2DP_REGEX } from "../../../utils/validationConstants";
 import Swal from "sweetalert2";
 const API_BASE_URL = process.env.REACT_APP_API_URL || "";
 
@@ -51,7 +53,7 @@ const EditProductPage = () => {
       api.get(`/department/fetchUnits`),
     ])
       .then(([productRes, unitRes]) => {
-        const data = productRes.data || {};
+        const data = unwrapApiResponse(productRes.data) || {};
         // console.log
         IMAGE_PATH_KEYS.forEach((key) => {
           if (!data[key] || data[key] === "null") data[key] = null;
@@ -75,7 +77,8 @@ const EditProductPage = () => {
           imgStr5: data.imgStr5,
         });
 
-        setUnits(unitRes.data || []);
+        const units = unwrapApiResponse(unitRes.data);
+        setUnits(Array.isArray(units) ? units : []);
 
         // Initialize replaceImage flags as false (keep existing)
         const repFlags = {};
@@ -128,6 +131,12 @@ const EditProductPage = () => {
   const handleFileChange = (imagePathKey, file) => {
     if (!file) return;
 
+    const err = validateImageFile(file);
+    if (err) {
+      Swal.fire({ icon: "error", title: "Invalid image", text: err });
+      return;
+    }
+
     setNewImages((prev) => ({
       ...prev,
       [imagePathKey]: file,
@@ -159,6 +168,18 @@ const EditProductPage = () => {
   });
   return;
 }
+    if (
+      !AMOUNT_2DP_REGEX.test(String(product.productMRP).trim()) ||
+      !(Number(product.productMRP) > 0)
+    ) {
+      await Swal.fire({
+        icon: "warning",
+        title: "Invalid MRP",
+        text: "Actual Price must be a number greater than 0 (max 2 decimals).",
+        confirmButtonColor: "#ff4081",
+      });
+      return;
+    }
 
     // if (product.mobileNo && product.mobileNo.length !== 10) {
     //   alert("Seller Mobile No should be exactly 10 digits");
@@ -210,11 +231,13 @@ try {
     { headers: { "Content-Type": "multipart/form-data" } }
   );
 
-  if (res.data?.successMessage) {
+  const { normalizeMutationResponse } = await import("../../../utils/apiResponse");
+  const result = normalizeMutationResponse(res.data);
+  if (result.ok) {
     await Swal.fire({
       icon: "success",
       title: "Success",
-      text: res.data.successMessage,
+      text: result.message,
       confirmButtonColor: "#ff4081",
     });
 
@@ -223,7 +246,7 @@ try {
     await Swal.fire({
       icon: "error",
       title: "Update Failed",
-      text: res.data?.errorMessage || "Something went wrong",
+      text: result.message || "Something went wrong",
       confirmButtonColor: "#ff4081",
     });
   }
@@ -287,7 +310,7 @@ try {
   //       <input
   //         type="file"
   //         className="form-control form-control-sm"
-  //         accept="image/*"
+  //         accept="image/jpeg,image/png,image/webp,image/bmp"
   //         onChange={(e) => handleFileChange(imagePathKey, e.target.files[0])}
   //         aria-label={`Upload image for ${imagePathKey}`}
   //       />
@@ -364,7 +387,7 @@ try {
       <input
         type="file"
         className="form-control form-control-sm"
-        accept="image/*"
+        accept="image/jpeg,image/png,image/webp,image/bmp"
         onChange={(e) => handleFileChange(imagePathKey, e.target.files[0])}
       />
 

@@ -1,6 +1,14 @@
 import { toast } from "react-toastify";
 import api from "./api";
 
+/** Dual-read: ApiResponse.data or legacy bare body */
+function unwrapBody(body) {
+  if (body != null && typeof body === "object" && "status" in body) {
+    return body.data;
+  }
+  return body;
+}
+
 export const fetchSanctionOrders = async (
   { page = 0, size = 10, search = "" } = {}
 ) => {
@@ -13,7 +21,7 @@ export const fetchSanctionOrders = async (
       },
     });
 
-    return res;
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to fetch sanction orders:", error);
     toast.error(
@@ -39,7 +47,7 @@ export const getSanctionOrderMemberDetailBySONumber = async (
       }
     );
 
-    return res;
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to fetch member details:", error);
     toast.error(
@@ -55,9 +63,10 @@ export const pushToUnipay = async (sanctionOrderNumber) => {
   }
 
   try {
-    return await api.post("/api/sanctionOrder/pushToUnipay", null, {
+    const res = await api.post("/api/sanctionOrder/pushToUnipay", null, {
       params: { sanctionOrderNumber },
     });
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to push sanction order to UniPay:", error);
     throw error;
@@ -70,9 +79,10 @@ export const buildSsoRedirectUrl = async (sanctionOrderNumber) => {
   }
 
   try {
-    return await api.get("/api/sanctionOrder/buildSsoRedirectUrl", {
+    const res = await api.get("/api/sanctionOrder/buildSsoRedirectUrl", {
       params: { sanctionOrderNumber },
     });
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to build UniPay SSO redirect URL:", error);
     throw error;
@@ -85,9 +95,10 @@ export const syncStatusFromUnipay = async (sanctionOrderNumber) => {
   }
 
   try {
-    return await api.post("/api/sanctionOrder/syncStatusFromUnipay", null, {
+    const res = await api.post("/api/sanctionOrder/syncStatusFromUnipay", null, {
       params: { sanctionOrderNumber },
     });
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to sync status from UniPay:", error);
     throw error;
@@ -100,9 +111,10 @@ export const getUnipayBeneficiaryResponse = async (sanctionOrderNumber) => {
   }
 
   try {
-    return await api.get("/api/sanctionOrder/getUnipayBeneficiaryResponse", {
+    const res = await api.get("/api/sanctionOrder/getUnipayBeneficiaryResponse", {
       params: { sanctionOrderNumber },
     });
+    return { ...res, data: unwrapBody(res.data) };
   } catch (error) {
     console.error("Failed to fetch UniPay beneficiary response:", error);
     throw error;

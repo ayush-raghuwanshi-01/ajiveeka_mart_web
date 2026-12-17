@@ -29,6 +29,11 @@
         "outOfStock": "स्टॉक ख़त्म",
         "addToCart": "कार्ट में जोड़ें",
         "buyNow": "अभी खरीदें",
+        "buyOnAmazon": "Amazon पर खरीदें",
+        "buyOnFlipkart": "Flipkart पर खरीदें",
+        "findOnMarketplace": "यह उत्पाद यहाँ भी देखें",
+        "visitWarehouse": "गोदाम जाकर खरीदें",
+        "warehouseOfficer": "गोदाम अधिकारी",
         "logout": "लॉग आउट"
     },
     "products": {

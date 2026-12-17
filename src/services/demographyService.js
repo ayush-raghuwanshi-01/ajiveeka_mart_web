@@ -12,7 +12,11 @@ function extractArray(payload) {
   // Handles common wraps: aaData, data, list, result, rows
   if (Array.isArray(payload)) return payload;
   if (!payload || typeof payload !== "object") return [];
-  const candidates = ["aaData", "data", "list", "result", "rows", "items"];
+  // ApiResponse envelope: { status, message, data: { aaData } | [...] }
+  if ("status" in payload && payload.data != null) {
+    return extractArray(payload.data);
+  }
+  const candidates = ["content", "aaData", "data", "list", "result", "rows", "items"];
   for (const c of candidates) {
     const v = payload[c];
     if (Array.isArray(v)) return v;

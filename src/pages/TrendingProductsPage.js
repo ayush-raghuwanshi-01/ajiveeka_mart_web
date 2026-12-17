@@ -30,11 +30,13 @@ function TrendingProductsPage() {
         },
       });
 
-      const apiProducts = response.data?.content || [];
+      const { unwrapApiResponse, unwrapPageContent } = await import("../utils/apiResponse");
+      const page = unwrapApiResponse(response.data) || response.data;
+      const apiProducts = unwrapPageContent(response.data);
 
       // Use server page as-is so totalPages stays consistent (no post-filter short pages)
       setProducts(apiProducts);
-      setTotalPages(response.data?.totalPages || 0);
+      setTotalPages(page?.totalPages || response.data?.totalPages || 0);
     } catch (error) {
       console.error("Error loading products:", error);
     } finally {

@@ -12,6 +12,7 @@ import {
   normalizePan,
   validateGstAndPanOptional,
 } from "./shgTaxValidation";
+import { NAME_PERSON_REGEX } from "../../utils/validationConstants";
 
 const RegistrationForm = () => {
   const [verified, setVerified] = useState(false);
@@ -68,10 +69,18 @@ setVerifiedMobileNo(verifiedMobile);
 
     if (!shgOwnerName.trim()) {
       newErrors.shgOwnerName = "Group Owner Name is required";
+    } else if (!NAME_PERSON_REGEX.test(shgOwnerName.trim())) {
+      newErrors.shgOwnerName =
+        "Group Owner Name may only contain letters, spaces, and .'-";
+    } else if (shgOwnerName.trim().length < 2 || shgOwnerName.trim().length > 100) {
+      newErrors.shgOwnerName = "Group Owner Name must be 2–100 characters";
     }
 
     if (!shgOwnerDesignation.trim()) {
       newErrors.shgOwnerDesignation = "Designation is required";
+    } else if (!NAME_PERSON_REGEX.test(shgOwnerDesignation.trim())) {
+      newErrors.shgOwnerDesignation =
+        "Designation may only contain letters, spaces, and .'-";
     }
 
     if (!shgData?.srlm) {
@@ -148,18 +157,21 @@ const handleFetchGst = async (gstinToFetch) => {
 
     const response = await fetch(`${process.env.REACT_APP_API_URL}/mpmartv/fetchGST/${gstinToFetch}`);
     
-    // Agar backend ne validation error (400 Bad Request) bheja hai
-    if (!response.ok) {
-      const errorResult = await response.json();
-      toast.error(errorResult.error || "Failed to fetch GST details.");
+    const apiResult = await response.json();
+
+    if (!response.ok || apiResult.status === false) {
+      toast.error(
+        apiResult.message || apiResult.error || "Failed to fetch GST details.",
+      );
       setFetchingGst(false);
       return;
     }
 
-    const apiResult = await response.json();
+    // dual-read: ApiResponse.data (gov payload) or legacy gov root; gst fields may be under .data
+    const gov = apiResult.status === true ? apiResult.data : apiResult;
+    const d = gov?.data && (gov.data.gstin || gov.data.lgnm) ? gov.data : gov;
 
-    if (apiResult.data) {
-        const d = apiResult.data;
+    if (d?.gstin || d?.lgnm) {
         const addr = d.pradr?.addr || {};
 
         setFetchedGstData({
@@ -176,7 +188,7 @@ const handleFetchGst = async (gstinToFetch) => {
             pincode: addr.pncd,
             state: addr.st
         });
-        toast.success("GST Details Fetched Successfully!");
+        toast.success(apiResult.message || "GST Details Fetched Successfully!");
     } else {
         toast.error("Invalid or Not Found GST details.");
     }
@@ -272,13 +284,21 @@ newMobileNo: whatsappMobile?.trim(),
       );
 
       const apiResult = await response.json();
+      const ok =
+        apiResult.status === true ||
+        (!!apiResult.successMessage && apiResult.status !== false);
+      const msg =
+        apiResult.message ||
+        apiResult.successMessage ||
+        apiResult.errorMessage ||
+        "Unknown error";
 
-      if (response.ok && apiResult.successMessage) {
-        toast.success(apiResult.successMessage);
+      if (response.ok && ok) {
+        toast.success(msg);
         resetForm();
         setTimeout(() => navigate("/login"), 2000);
       } else {
-        toast.error(apiResult.errorMessage || "Unknown error");
+        toast.error(msg);
       }
     } catch (err) {
       toast.error("Server error");

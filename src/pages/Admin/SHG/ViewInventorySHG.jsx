@@ -226,7 +226,8 @@ const columns = useMemo(
           },
         });
         if (!alive) return;
-        const list = Array.isArray(res?.content) ? res.content : [];
+        const { unwrapPageData } = await import("../../../utils/apiResponse");
+        const list = unwrapPageData(res).content;
         const mapped = list.map((w) => ({
           id: w.id ?? w.warehouseId ?? w.code,
           label: w.name
@@ -270,7 +271,9 @@ const columns = useMemo(
   
           results.forEach((pr, idx) => {
             if (pr.status !== "fulfilled" || !pr.value) return;
-            const d = pr.value;
+            const raw = pr.value;
+            const d = raw?.status !== undefined && raw?.data != null ? raw.data : raw;
+            if (!d) return;
   
             // PMS image fallback (already FULL URL)
             const pmsId = d.productMappingId;
@@ -356,11 +359,12 @@ const columns = useMemo(
           size,
         },
       });
-      
-      const content = Array.isArray(data) ? data : [];
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      const payload = unwrapApiResponse(data);
+      const content = Array.isArray(payload) ? payload : [];
       setRows(content);
-      setTotalPages(data.length || 0);
-      setTotalElements(data.length || 0);
+      setTotalPages(1);
+      setTotalElements(content.length || 0);
     } catch (e) {
       console.error("Fetch view inventory failed", e);
       setRows([]);

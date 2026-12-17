@@ -14,7 +14,16 @@ import { FaPlus, FaTrash } from "react-icons/fa";
 import { toast } from "react-toastify";
 import api from "../../../services/api";
 import Swal from "sweetalert2";
+import { QUANTITY_2DP_REGEX } from "../../../utils/validationConstants";
 const IMAGE_FALLBACK = `${process.env.REACT_APP_IMAGE_BASE_URL}/images/no-image-available.png`;
+
+const ALLOWED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/bmp"];
+const MAX = {
+  attrKey: 50,
+  attrValue: 200,
+  description: 500,
+  metaTag: 100,
+};
 // ======================================================================
 // AXIOS INSTANCE  (BASE URL FROM .env)
 // ======================================================================
@@ -172,7 +181,13 @@ export default function SHGProductMapping() {
         },
       });
 
-      const data = resp.data;
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      let data = null;
+      try {
+        data = unwrapApiResponse(resp.data);
+      } catch {
+        data = null;
+      }
       if (!data) {
         toast.error("No details found for given entity.");
         setShgDetails(null);
@@ -236,7 +251,16 @@ export default function SHGProductMapping() {
           },
         );
         if (!cancelled) {
-          setGroupSuggestions(resp.data || []);
+          const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+          // dual-read: envelope.data[] or legacy bare array
+          let list = [];
+          try {
+            const payload = unwrapApiResponse(resp.data);
+            list = Array.isArray(payload) ? payload : Array.isArray(resp.data) ? resp.data : [];
+          } catch {
+            list = Array.isArray(resp.data) ? resp.data : [];
+          }
+          setGroupSuggestions(list);
         }
       } catch (e) {
         console.error("Error fetching group suggestions", e);
@@ -254,7 +278,14 @@ export default function SHGProductMapping() {
   const loadCategories = async () => {
     try {
       const resp = await api.get("/mpmart/fetchCategoriesWithChild");
-      setCategories(resp.data || []);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      let payload = null;
+      try {
+        payload = unwrapApiResponse(resp.data);
+      } catch {
+        payload = resp.data?.data ?? resp.data;
+      }
+      setCategories(Array.isArray(payload) ? payload : []);
     } catch (err) {
       console.error("Error loading categories", err);
       toast.error("Problem while loading categories.");
@@ -301,7 +332,19 @@ export default function SHGProductMapping() {
         },
       });
 
-      setProducts(resp.data || []);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      let list = [];
+      try {
+        const payload = unwrapApiResponse(resp.data);
+        list = Array.isArray(payload) ? payload : [];
+      } catch {
+        list = Array.isArray(resp.data?.data)
+          ? resp.data.data
+          : Array.isArray(resp.data)
+            ? resp.data
+            : [];
+      }
+      setProducts(list);
     } catch (err) {
       console.error("Error loading products", err);
       toast.error("Error loading products.");
@@ -324,8 +367,21 @@ export default function SHGProductMapping() {
         },
       );
 
-      if (resp.data === 1) {
-        //product already exists
+      // dual-read: envelope data (0|1) or legacy bare Long
+      let flag = null;
+      try {
+        const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+        if (typeof resp.data === "number") {
+          flag = resp.data;
+        } else if (resp.data && typeof resp.data === "object" && "status" in resp.data) {
+          flag = unwrapApiResponse(resp.data);
+        } else {
+          flag = resp.data;
+        }
+      } catch {
+        flag = resp.data?.data ?? resp.data;
+      }
+      if (flag === 1 || flag === "1") {
         toast.error("This product already mapped");
         setSelectedProductId("");
       }
@@ -339,7 +395,9 @@ export default function SHGProductMapping() {
   const loadUnits = async () => {
     try {
       const resp = await api.get("/department/fetchUnits");
-      setUnits(resp.data || []);
+      const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+      const units = unwrapApiResponse(resp.data);
+      setUnits(Array.isArray(units) ? units : []);
     } catch (err) {
       console.error("Error loading units", err);
     }
@@ -390,7 +448,7 @@ export default function SHGProductMapping() {
       //alert(`Image ${index + 1} size is more than 2 MB.`);
       return;
     }
-    if (!file.type.startsWith("image/")) {
+    if (!ALLOWED_IMAGE_TYPES.includes(file.type)) {
       toast.error(
         `Image ${index + 1} format is incorrect. Please upload only jpg, jpeg, png, bmp.`,
       );
@@ -443,6 +501,10 @@ export default function SHGProductMapping() {
         toast.error("Available Quantity must be greater than 0.");
         return;
       }
+      if (!QUANTITY_2DP_REGEX.test(String(availableQuantity).trim())) {
+        toast.error("Available Quantity can have at most 2 decimal places.");
+        return;
+      }
       const selectedMembers = members.filter((m) => m.isProductCreator);
       // Old page had "*Please select atleast 1 member" only for SHG
       if ((entityType === "3" || isSHGUser) && selectedMembers.length === 0) {
@@ -460,6 +522,10 @@ export default function SHGProductMapping() {
       if (!productMRP) {
         toast.error("Please enter Product MRP.");
         //  alert("Please enter Product MRP.");
+        return;
+      }
+      if (!(Number(productMRP) > 0)) {
+        toast.error("Product MRP must be greater than 0.");
         return;
       }
       // if (!productMSP) {
@@ -594,17 +660,16 @@ export default function SHGProductMapping() {
         },
       });
 
-      const data = resp.data || {};
-      if (data.errorMessage) {
-        toast.error(data.errorMessage);
-        //alert(data.errorMessage);
-      } else if (data.successMessage) {
-        if (toast.success(data.successMessage)) {
-          resetFormAfterSave();
-        }
+      const { normalizeMutationResponse } = await import(
+        "../../../utils/apiResponse"
+      );
+      const mutationResult = normalizeMutationResponse(resp.data);
+      if (!mutationResult.ok) {
+        toast.error(mutationResult.message);
       } else {
-        toast.success("Product Mapping Created Successfully.");
-        // alert("Product Mapping Created Successfully.");
+        toast.success(
+          mutationResult.message || "Product Mapping Created Successfully.",
+        );
         resetFormAfterSave();
       }
     } catch (err) {
@@ -943,6 +1008,7 @@ export default function SHGProductMapping() {
                     <Form.Control
                       placeholder="Attribute"
                       value={row.key}
+                      maxLength={MAX.attrKey}
                       onChange={(e) =>
                         handleAttributeChange(index, "key", e.target.value)
                       }
@@ -955,6 +1021,7 @@ export default function SHGProductMapping() {
                     <Form.Control
                       placeholder="Value"
                       value={row.value}
+                      maxLength={MAX.attrValue}
                       onChange={(e) =>
                         handleAttributeChange(index, "value", e.target.value)
                       }
@@ -989,6 +1056,7 @@ export default function SHGProductMapping() {
                     as="textarea"
                     rows={3}
                     value={productDescription}
+                    maxLength={MAX.description}
                     onChange={(e) => setProductDescription(e.target.value)}
                   />
                 </Col>
@@ -996,6 +1064,7 @@ export default function SHGProductMapping() {
                   <Form.Label>Meta Tag</Form.Label>
                   <Form.Control
                     value={metaTag}
+                    maxLength={MAX.metaTag}
                     onChange={(e) => setMetaTag(e.target.value)}
                   />
                 </Col>

@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useContext } from "react";
+import React, { useEffect, useState, useContext, useRef } from "react";
 import {
   Container,
   Row,
@@ -12,6 +12,7 @@ import { useNavigate } from "react-router-dom";
 import { AuthContext } from "../../../context/AuthContext";
 import api from "../../../services/api";
 import Swal from "sweetalert2";
+import { unwrapPincodeLookup } from "../../../utils/apiResponse";
 /* ---------- REGEX HELPERS ---------- */
 const ENGLISH_REGEX = /^[A-Za-z0-9\s.,()-]*$/;
 const NO_NUM_REGEX = /^[A-Za-z\s.,()-]*$/;
@@ -29,6 +30,8 @@ export default function AddWarehousePage() {
   const [submitting, setSubmitting] = useState(false);
   const [fetchingPin, setFetchingPin] = useState(false);
   const [pincodeVerified, setPincodeVerified] = useState(false);
+  const [district, setDistrict] = useState("");
+  const latestPincodeRef = useRef("");
 
   const [model, setModel] = useState({
     officeId: "",
@@ -49,7 +52,9 @@ export default function AddWarehousePage() {
   //   (async () => {
   //     try {
   //       const res = await api.get("/warehouse/getOffices");
-  //       setOfficeList(res.data || []);
+  //       const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+  //       const list = unwrapApiResponse(res.data);
+  //       setOfficeList(Array.isArray(list) ? list : []);
   //     } catch (e) {
   //       console.error("Failed to load offices", e);
   //       setOfficeList([]);
@@ -73,8 +78,7 @@ export default function AddWarehousePage() {
 
       case "warehouseNameHindi":
         if (value.length > 50) error = "Maximum 50 characters allowed";
-        else if (!HINDI_REGEX.test(value))
-          error = "Only hindi characters allowed";
+        else if (!HINDI_REGEX.test(value)) error = "Only hindi characters allowed";
         break;
 
       case "address":
@@ -109,6 +113,7 @@ export default function AddWarehousePage() {
         }
 
         if (value.length === 10) {
+
           // Must start from 6-9
           if (!INDIAN_MOBILE_REGEX.test(value)) {
             error = "Enter valid Indian mobile number";
@@ -122,7 +127,11 @@ export default function AddWarehousePage() {
           }
 
           // Reject sequential numbers
-          const sequences = ["0123456789", "1234567890", "9876543210"];
+          const sequences = [
+            "0123456789",
+            "1234567890",
+            "9876543210"
+          ];
 
           if (sequences.includes(value)) {
             error = "Invalid mobile number";
@@ -138,33 +147,46 @@ export default function AddWarehousePage() {
 
     setModel((m) => ({ ...m, [key]: value }));
     setErrs((e) => ({ ...e, [key]: error }));
-    if (key === "pincode") setPincodeVerified(false);
+    if (key === "pincode") {
+      latestPincodeRef.current = value;
+      setPincodeVerified(false);
+      setDistrict("");
+      if (/^\d{6}$/.test(value)) {
+        fetchPincode(value);
+      }
+    }
   };
 
-  const fetchPincode = async () => {
-    const pin = (model.pincode || "").trim();
+  const fetchPincode = async (pinParam) => {
+    const pin = (pinParam ?? model.pincode ?? "").trim();
     if (!/^\d{6}$/.test(pin)) {
       setErrs((e) => ({ ...e, pincode: "Enter a valid 6 digit pincode" }));
       setPincodeVerified(false);
+      setDistrict("");
       return;
     }
     try {
       setFetchingPin(true);
       const res = await api.get(`/department/pincode/${pin}`);
-      const data = res.data;
-      if (!data || String(data.status).toLowerCase() !== "success") {
+      if (latestPincodeRef.current && latestPincodeRef.current !== pin) return;
+      const { ok, message, payload } = unwrapPincodeLookup(res.data);
+      if (!ok || !payload) {
         setPincodeVerified(false);
+        setDistrict("");
         setErrs((e) => ({
           ...e,
-          pincode: data?.message || "Invalid pincode",
+          pincode: message || "Invalid pincode",
         }));
         return;
       }
       setPincodeVerified(true);
+      setDistrict(payload.district || "");
       setErrs((e) => ({ ...e, pincode: "" }));
     } catch (err) {
+      if (latestPincodeRef.current && latestPincodeRef.current !== pin) return;
       console.error("Pincode lookup failed", err);
       setPincodeVerified(false);
+      setDistrict("");
       setErrs((e) => ({
         ...e,
         pincode: err.response?.data?.message || "Unable to verify pincode",
@@ -188,8 +210,8 @@ export default function AddWarehousePage() {
 
     if (!model.address.trim()) e.address = "Address is required";
 
-    if (!/^\d{6}$/.test((model.pincode || "").trim()))
-      e.pincode = "Enter a valid 6 digit pincode";
+    if (!/^[1-9]\d{5}$/.test((model.pincode || "").trim()))
+      e.pincode = "Enter a valid 6 digit pincode (cannot start with 0)";
     else if (!pincodeVerified)
       e.pincode = "Please verify pincode before saving";
 
@@ -199,6 +221,7 @@ export default function AddWarehousePage() {
 
     if (!model.contactPerson.trim())
       e.contactPerson = "Contact person is required";
+
     if (!model.contactMobile.trim())
       e.contactMobile = "Contact mobile is required";
     else if (!INDIAN_MOBILE_REGEX.test(model.contactMobile.trim()))
@@ -241,9 +264,16 @@ export default function AddWarehousePage() {
 
     try {
       setSubmitting(true);
-      await api.post("/warehouse/add", payload);
+      const res = await api.post("/warehouse/add", payload);
+      const { normalizeMutationResponse } = await import("../../../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        alert(result.message || "Failed to create & save warehouse");
+        return;
+      }
       setPincodeVerified(false);
-      alert("Warehouse created successfully");
+      setDistrict("");
+      alert(result.message || "Warehouse created successfully");
       navigate("/admin/viewWarehouse");
       setModel({
         officeId: "",
@@ -368,34 +398,35 @@ export default function AddWarehousePage() {
             <Col md={6}>
               <Form.Label>
                 Pincode <span className="text-danger">*</span>
+                {fetchingPin && <Spinner size="sm" className="ms-2" />}
               </Form.Label>
-              <div className="d-flex gap-2">
-                <Form.Control
-                  type="text"
-                  maxLength={6}
-                  value={model.pincode}
-                  onChange={(e) =>
-                    setField("pincode", e.target.value.replace(/\D/g, ""))
-                  }
-                  isInvalid={!!errs.pincode}
-                  isValid={pincodeVerified && !errs.pincode}
-                  style={pink}
-                />
-                <Button
-                  type="button"
-                  disabled={fetchingPin}
-                  style={{ backgroundColor: "#ff66a3", border: "none" }}
-                  onClick={fetchPincode}
-                >
-                  {fetchingPin ? <Spinner size="sm" /> : "Verify"}
-                </Button>
-              </div>
+              <Form.Control
+                type="text"
+                maxLength={6}
+                value={model.pincode}
+                onChange={(e) =>
+                  setField("pincode", e.target.value.replace(/\D/g, ""))
+                }
+                isInvalid={!!errs.pincode}
+                isValid={pincodeVerified && !errs.pincode}
+                style={pink}
+              />
               {errs.pincode && (
                 <div className="text-danger small mt-1">{errs.pincode}</div>
               )}
               {pincodeVerified && !errs.pincode && (
                 <div className="text-success small mt-1">Pincode verified</div>
               )}
+            </Col>
+
+            <Col md={6}>
+              <Form.Label>District</Form.Label>
+              <Form.Control
+                type="text"
+                value={district}
+                readOnly
+                style={pink}
+              />
             </Col>
 
             <Col md={6}>
@@ -414,6 +445,7 @@ export default function AddWarehousePage() {
                 {errs.city}
               </Form.Control.Feedback>
             </Col>
+            <Col md={6} className="d-none d-md-block" />
 
             {/* Contact Person */}
             <Col md={6}>

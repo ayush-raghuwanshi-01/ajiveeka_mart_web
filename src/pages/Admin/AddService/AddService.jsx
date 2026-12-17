@@ -39,7 +39,15 @@ const [model, setModel] = useState({
     const fetchCategories = async () => {
         try {
             const res = await api.get("/getServiceCategoriesWithChild");
-            setCategories(res.data || []);
+            const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+            let list = [];
+            try {
+                const payload = unwrapApiResponse(res.data);
+                list = Array.isArray(payload) ? payload : [];
+            } catch {
+                list = Array.isArray(res.data) ? res.data : [];
+            }
+            setCategories(list);
         } catch (error) {
             console.error("Error fetching categories:", error);
             Swal.fire("Error", "Failed to load categories", "error");
@@ -135,11 +143,20 @@ const [model, setModel] = useState({
         setSubmitting(true);
 
         const res = await api.post("/addService", payload);
-        const data = res.data;
+        const { unwrapApiResponse } = await import("../../../utils/apiResponse");
+        // Dual-read: ApiResponse.data (AddServiceDto) or legacy bare dto
+        let data = res.data;
+        try {
+            if (res.data && typeof res.data === "object" && "status" in res.data) {
+                data = unwrapApiResponse(res.data) || res.data;
+            }
+        } catch {
+            data = res.data?.data || res.data;
+        }
 
         // Check backend response flag
-        if (data.flag) {
-            await Swal.fire("Success", data.message, "success");
+        if (data?.flag) {
+            await Swal.fire("Success", data.message || res.data?.message || "Success", "success");
 
             setModel({
     categoryId: "",
@@ -153,7 +170,7 @@ const [model, setModel] = useState({
             setSubcategories([]);
             setErrs({});
         } else {
-            Swal.fire("Error", data.message, "error");
+            Swal.fire("Error", data?.message || res.data?.message || "Failed to add service", "error");
         }
 
     } catch (error) {

@@ -27,8 +27,15 @@ import {
   FaStar as FaStarSolid,
   FaRegStar as FaRegStarOutline,
   FaListUl,
+  FaUsers,
+  FaMapMarkerAlt,
 } from "react-icons/fa";
 import { MdVerified, MdLocalShipping } from "react-icons/md";
+import {
+  getAmazonSearchUrl,
+  getFlipkartSearchUrl,
+  openMarketplaceSearch,
+} from "../utils/marketplaceLinks";
 import { toast } from "react-toastify";
 import axios from "axios";
 
@@ -99,7 +106,9 @@ function ProductDetails() {
       const res = await axios.get(
         `${API_BASE_URL}/feedback/inventory/review/${product.inventoryId}`
       );
-      const { avgRating, totalReviews, reviews } = res.data || {};
+      const { unwrapApiResponse } = await import("../utils/apiResponse");
+      const reviewPayload = unwrapApiResponse(res.data) || res.data || {};
+      const { avgRating, totalReviews, reviews } = reviewPayload;
       const normalizedReviews = (reviews || []).map((r) => ({
         id: r.id,
         userName: r.userName || t("ui.verifiedBuyer"),
@@ -127,7 +136,9 @@ function ProductDetails() {
   const fetchProductDetails = async () => {
     try {
       const res1 = await getProductByPmsId(productId);
-      const inventory = res1.data.content ? res1.data.content[0] : res1.data;
+      const inventory = Array.isArray(res1.data?.content)
+        ? res1.data.content[0]
+        : res1.data;
 
       const images = [
         inventory.imageUrl1,
@@ -162,6 +173,14 @@ function ProductDetails() {
         specifications: master.specifications || null,
         rating: inventory.avgRating || 0,
         totalReviews: inventory.totalReviews || 0,
+        shgGroupName: inventory.shgGroupName || null,
+        districtName: inventory.districtName || null,
+        wareHouseName: inventory.wareHouseName || null,
+        warehouseAddress: inventory.warehouseAddress || null,
+        warehouseCity: inventory.warehouseCity || null,
+        warehousePincode: inventory.warehousePincode || null,
+        warehouseContactPerson: inventory.warehouseContactPerson || null,
+        warehouseContactMobile: inventory.warehouseContactMobile || null,
       });
     } catch (err) {
       console.error("Product fetch failed", err);
@@ -430,6 +449,27 @@ function ProductDetails() {
                 <span className="pd-category-badge">{product.category_name}</span>
               </div>
 
+              {/* SHG origin strip (hide if both empty; never show mobile) */}
+              {(product.shgGroupName || product.districtName) && (
+                <div className="pd-shg-strip" aria-label="Self Help Group">
+                  <div className="pd-shg-strip-icon" aria-hidden="true">
+                    <FaUsers />
+                  </div>
+                  <div className="pd-shg-strip-body">
+                    <span className="pd-shg-strip-eyebrow">Self Help Group</span>
+                    {product.shgGroupName && (
+                      <span className="pd-shg-strip-name">{product.shgGroupName}</span>
+                    )}
+                    {product.districtName && (
+                      <span className="pd-shg-strip-district">
+                        <FaMapMarkerAlt className="pd-shg-pin" />
+                        {product.districtName}
+                      </span>
+                    )}
+                  </div>
+                </div>
+              )}
+
               {/* Price block */}
               <div className="pd-price-block">
                 {product.hasDiscount ? (
@@ -480,6 +520,88 @@ function ProductDetails() {
                   {t("common.buyNow") || "Buy Now"}
                 </button>
               </div>
+
+              <div className="pd-marketplace-block">
+                <p className="pd-marketplace-label">
+                  {t("common.findOnMarketplace") || "Also find this product on"}
+                </p>
+                <div className="pd-marketplace-row">
+                  <button
+                    type="button"
+                    className="pd-mkt-btn pd-mkt-amazon"
+                    onClick={() =>
+                      openMarketplaceSearch(getAmazonSearchUrl(productName))
+                    }
+                  >
+                    <span className="pd-mkt-mark" aria-hidden="true">a</span>
+                    <span className="pd-mkt-copy">
+                      <span className="pd-mkt-title">Amazon</span>
+                      <span className="pd-mkt-sub">
+                        {t("common.buyOnAmazon") || "Buy on Amazon"}
+                      </span>
+                    </span>
+                    <span className="pd-mkt-arrow" aria-hidden="true">↗</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="pd-mkt-btn pd-mkt-flipkart"
+                    onClick={() =>
+                      openMarketplaceSearch(getFlipkartSearchUrl(productName))
+                    }
+                  >
+                    <span className="pd-mkt-mark" aria-hidden="true">ƒ</span>
+                    <span className="pd-mkt-copy">
+                      <span className="pd-mkt-title">Flipkart</span>
+                      <span className="pd-mkt-sub">
+                        {t("common.buyOnFlipkart") || "Buy on Flipkart"}
+                      </span>
+                    </span>
+                    <span className="pd-mkt-arrow" aria-hidden="true">↗</span>
+                  </button>
+                </div>
+              </div>
+
+              {(product.warehouseAddress || product.warehouseContactMobile) && (
+                <div className="pd-warehouse-block">
+                  <p className="pd-marketplace-label">
+                    {t("common.visitWarehouse") || "Visit warehouse to buy"}
+                  </p>
+                  {product.wareHouseName && (
+                    <div className="pd-wh-name">{product.wareHouseName}</div>
+                  )}
+                  {(product.warehouseAddress ||
+                    product.warehouseCity ||
+                    product.warehousePincode) && (
+                    <div className="pd-wh-address">
+                      {[
+                        product.warehouseAddress,
+                        product.warehouseCity,
+                        product.warehousePincode,
+                      ]
+                        .filter(Boolean)
+                        .join(", ")}
+                    </div>
+                  )}
+                  {(product.warehouseContactPerson ||
+                    product.warehouseContactMobile) && (
+                    <div className="pd-wh-contact">
+                      {product.warehouseContactPerson && (
+                        <span className="pd-wh-officer">
+                          {product.warehouseContactPerson}
+                        </span>
+                      )}
+                      {product.warehouseContactMobile && (
+                        <a
+                          className="pd-wh-phone"
+                          href={`tel:${product.warehouseContactMobile}`}
+                        >
+                          {product.warehouseContactMobile}
+                        </a>
+                      )}
+                    </div>
+                  )}
+                </div>
+              )}
 
               {/* Availability */}
               <div className="pd-availability">

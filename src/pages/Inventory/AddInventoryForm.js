@@ -5,8 +5,22 @@ import { AuthContext } from "../../context/AuthContext";
 import { getCategories } from "../../services/categoryService";
 import api from "../../services/api";
 import Swal from "sweetalert2";
-import { createReceipt } from "../../services/receiptService";
 import { round2 } from "../../utils/priceUtils";
+import {
+  validateImageFile,
+  AMOUNT_2DP_REGEX,
+  QUANTITY_2DP_REGEX,
+  MAX_MONEY_AMOUNT,
+  MAX_SALE_PRICE,
+  MAX_INVENTORY_QTY,
+  isMoneyWithinDbLimit,
+} from "../../utils/validationConstants";
+import { toast } from "react-toastify";
+
+const MAX_PACKAGE_DIM = 99999;
+const MAX_PACKAGE_WEIGHT = 99999;
+const MAX_BATCH_LEN = 50;
+const BATCH_NO_REGEX = /^[A-Za-z0-9\-_\/]*$/;
 const imageBoxStyle = (active, hasImage, disabled) => ({
   width: 120,
   height: 120,
@@ -76,7 +90,7 @@ export default function AddInventoryForm() {
   const [warehouses, setWarehouses] = useState([]);
   const [loadingWarehouses, setLoadingWarehouses] = useState(true);
   const [model, setModel] = useState({
-    warehouseId: "1",
+    warehouseId: "",
     categoryId: "",
     subCategoryId: "",
     productMasterId: "",
@@ -118,7 +132,8 @@ export default function AddInventoryForm() {
         const response = await api.get(
           `/mpmart/fetchSHGProductDetailById/${id}`,
         );
-        const data = response?.data;
+        const { unwrapApiResponse } = await import("../../utils/apiResponse");
+        const data = unwrapApiResponse(response?.data);
         if (!data || typeof data !== "object" || Array.isArray(data)) {
           throw new Error("Invalid product details received.");
         }
@@ -184,14 +199,35 @@ export default function AddInventoryForm() {
   // ------------- IMAGES STATE (5 SLOTS) -------------
   const [images, setImages] = useState([null, null, null, null, null]);
   const handleImageUpload = (e, index) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    const updated = [...images];
-    updated[index] = {
-      file,
-      preview: URL.createObjectURL(file),
-    };
-    setImages(updated);
+    const file = e.target.files?.[0];
+    if (!file) {
+      e.target.value = "";
+      return;
+    }
+    const err = validateImageFile(file);
+    if (err) {
+      toast.error(err);
+      e.target.value = "";
+      return;
+    }
+    setImages((prev) => {
+      const updated = [...prev];
+      const old = updated[index];
+      if (old?.preview && String(old.preview).startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(old.preview);
+        } catch (_) {
+          /* ignore */
+        }
+      }
+      updated[index] = {
+        file,
+        preview: URL.createObjectURL(file),
+      };
+      return updated;
+    });
+    // allow re-selecting the same file
+    e.target.value = "";
   };
   const hasAnyImage = images.some((img) => img && (img.file || img.preview));
   // -----------------------------------------------------
@@ -227,7 +263,9 @@ export default function AddInventoryForm() {
   const loadUnits = async () => {
     try {
       const resp = await api.get("/department/fetchUnits");
-      setUnits(resp.data || []);
+      const { unwrapApiResponse } = await import("../../utils/apiResponse");
+      const units = unwrapApiResponse(resp.data);
+      setUnits(Array.isArray(units) ? units : []);
     } catch (err) {
       console.error("Error loading units", err);
     }
@@ -430,7 +468,8 @@ export default function AddInventoryForm() {
           },
         });
         console.log("res::", res);
-        const list = Array.isArray(res.data?.content) ? res.data.content : [];
+        const { unwrapPageData } = await import("../../utils/apiResponse");
+        const list = unwrapPageData(res.data).content;
         const mapped = list.map((w) => ({
           id: w.id ?? w.warehouseId ?? w.code,
           label: w.name
@@ -438,9 +477,17 @@ export default function AddInventoryForm() {
             : String(w.id ?? ""),
         }));
         setWarehouses(mapped);
-        if (!model.warehouseId && mapped.length) {
-          setModel((m) => ({ ...m, warehouseId: String(mapped[0].id ?? "") }));
-        }
+        setModel((m) => {
+          const current = String(m.warehouseId || "");
+          const inList =
+            current &&
+            mapped.some((w) => String(w.id) === current);
+          if (inList) return m;
+          if (mapped.length) {
+            return { ...m, warehouseId: String(mapped[0].id ?? "") };
+          }
+          return { ...m, warehouseId: "" };
+        });
       } catch (e) {
         console.error("Failed to load warehouses", e);
         setWarehouses([]);
@@ -471,71 +518,254 @@ export default function AddInventoryForm() {
     }
   };
   const setField = (k, v) => setModel((m) => ({ ...m, [k]: v }));
+
+  /** Live discount % — only 0–100 (inclusive); error shows as soon as value is out of range */
+  const handleDiscountChange = (raw) => {
+    const value = raw === "" || raw === null || raw === undefined ? "" : String(raw);
+    setField("discountPercent", value);
+
+    if (value.trim() === "" || value === "-" || value === "." || value.endsWith(".")) {
+      // empty / mid-typing — clear range error only
+      setErrs((prev) => {
+        if (!prev.discountPercent) return prev;
+        const next = { ...prev };
+        delete next.discountPercent;
+        return next;
+      });
+      return;
+    }
+
+    // allow only digits and at most one decimal point while typing
+    if (!/^\d*\.?\d*$/.test(value)) {
+      setErrs((prev) => ({
+        ...prev,
+        discountPercent: "Discount must be a number between 0 and 100.",
+      }));
+      return;
+    }
+
+    const numVal = Number(value);
+    if (Number.isNaN(numVal) || numVal < 0 || numVal > 100) {
+      setErrs((prev) => ({
+        ...prev,
+        discountPercent: "Discount must be between 0 and 100.",
+      }));
+      return;
+    }
+
+    if (!AMOUNT_2DP_REGEX.test(value.trim())) {
+      setErrs((prev) => ({
+        ...prev,
+        discountPercent: "Discount may have at most 2 decimal places.",
+      }));
+      return;
+    }
+
+    setErrs((prev) => {
+      if (!prev.discountPercent) return prev;
+      const next = { ...prev };
+      delete next.discountPercent;
+      return next;
+    });
+  };
+  const scrollToFirstError = (errors) => {
+    const order = [
+      "warehouseId",
+      "categoryId",
+      "subCategoryId",
+      "productMasterId",
+      "productMappingId",
+      "supplierId",
+      "supplierEntityType",
+      "uomId",
+      "batchNo",
+      "hsnCode",
+      "quantityTotal",
+      "minQuantity",
+      "maxQuantity",
+      "dimensionUnit",
+      "packageLength",
+      "packageWidth",
+      "packageHeight",
+      "weightUnit",
+      "packageWeight",
+      "gstSgstPercent",
+      "mrp",
+      "discountPercent",
+      "images",
+    ];
+    const firstKey = order.find((k) => errors[k]) || Object.keys(errors)[0];
+    if (!firstKey) return;
+    requestAnimationFrame(() => {
+      const el =
+        document.querySelector(`[data-field="${firstKey}"]`) ||
+        document.querySelector(".is-invalid") ||
+        document.querySelector(".invalid-feedback.d-block");
+      if (el?.scrollIntoView) {
+        el.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
+    });
+  };
+
   const validate = () => {
     const e = {};
-    // Category mandatory
-    if (!model.categoryId) {
-      e.categoryId = "Category is required.";
-    }
-    // Sub Category mandatory
+
+    if (!model.categoryId) e.categoryId = "Category is required.";
     if (!model.subCategoryId) {
       e.subCategoryId = "Sub Category is required.";
+    } else if (model.categoryId) {
+      const parent = (categories || []).find(
+        (c) => String(c.id) === String(model.categoryId),
+      );
+      const kids = parent?.childList || parent?.children || [];
+      const belongs = kids.some(
+        (c) => String(c.id) === String(model.subCategoryId),
+      );
+      if (kids.length > 0 && !belongs) {
+        e.subCategoryId = "Sub Category must belong to the selected Category.";
+      }
     }
-    if (!model.warehouseId) e.warehouseId = "Warehouse is required.";
+
+    if (!model.warehouseId) {
+      e.warehouseId = "Warehouse is required.";
+    } else if (
+      warehouses.length > 0 &&
+      !warehouses.some((w) => String(w.id) === String(model.warehouseId))
+    ) {
+      e.warehouseId = "Please select a valid warehouse from the list.";
+    }
+
     if (!model.productMasterId)
       e.productMasterId = "Product Master ID is required.";
     if (!model.productMappingId)
       e.productMappingId = "Supplier Mapping (PMS) ID is required.";
     if (!model.supplierId) e.supplierId = "SHG Code / Supplier ID is required.";
-    if (model.hsnCode && !/^\d{4,8}$/.test(String(model.hsnCode).trim())) {
+
+    const entityType = String(model.supplierEntityType || "").trim();
+    if (!["1", "2", "3"].includes(entityType)) {
+      e.supplierEntityType = "Supplier Entity Type must be 1, 2 or 3.";
+    }
+
+    if (!model.uomId) e.uomId = "Unit (UOM) is required.";
+
+    const batch = String(model.batchNo || "").trim();
+    if (batch) {
+      if (batch.length > MAX_BATCH_LEN) {
+        e.batchNo = `Batch No. must be at most ${MAX_BATCH_LEN} characters.`;
+      } else if (!BATCH_NO_REGEX.test(batch)) {
+        e.batchNo =
+          "Batch No. may only contain letters, numbers, hyphen, underscore or /.";
+      }
+    }
+
+    if (!model.hsnCode || !String(model.hsnCode).trim()) {
+      e.hsnCode =
+        "HSN is required. Select a category with HSN, or fix category master data.";
+    } else if (!/^\d{4,8}$/.test(String(model.hsnCode).trim())) {
       e.hsnCode = "HSN must be 4–8 digits.";
     }
-    [
-      "gstSgstPercent",
-      // "gstCgstPercent",
-      // "gstIgstPercent",
-      "discountPercent",
-    ].forEach((k) => {
-      const v = model[k];
-      if (v !== "" && v !== null && v !== undefined) {
-        const num = Number(v);
-        if (!inRange(v, 0, Number.MAX_SAFE_INTEGER)) {
-          e[k] = "Must be a non-negative number.";
-        } else if (num < 0) {
-          e[k] = "Must be equal or greater than 0";
-        } else if (num > 100) {
-          e[k] = "Must be between 0 and 100";
-        }
-      } else if (k !== "discountPercent") {
-        //discount is not mandatory field
-        e[k] = "Enter a value";
-      }
-    });
-    ["mrp", "salePrice"].forEach((k) => {
-      const v = model[k];
-      if (v !== "" && v !== null && v !== undefined) {
-        if (!inRange(v, 0, Number.MAX_SAFE_INTEGER))
-          e[k] = "Must be a non-negative number.";
-        if (v < 1) e[k] = "Must be greater than 0";
-      } else {
-        e[k] = "Enter a value";
-      }
-    });
+
+    // GST — SGST required (CGST mirrored); empty means category has no rate
+    const sgstRaw = model.gstSgstPercent;
     if (
-      model.quantityTotal === "" ||
-      model.quantityTotal === null ||
-      isNaN(Number(model.quantityTotal)) ||
-      !Number.isInteger(Number(model.quantityTotal))
+      sgstRaw === "" ||
+      sgstRaw === null ||
+      sgstRaw === undefined ||
+      !isNum(sgstRaw)
     ) {
-      e.quantityTotal = "Quantity Total is required in whole number.";
-    } else if (Number(model.quantityTotal) < 0) {
-      e.quantityTotal = "Quantity Total cannot be negative.";
+      e.gstSgstPercent =
+        "GST rate is missing for this category. Fix category GST or pick another category.";
+    } else {
+      const sgst = Number(sgstRaw);
+      if (sgst < 0 || sgst > 100) {
+        e.gstSgstPercent = "GST SGST % must be between 0 and 100.";
+      } else if (!AMOUNT_2DP_REGEX.test(String(sgstRaw).trim())) {
+        e.gstSgstPercent = "GST % may have at most 2 decimal places.";
+      }
     }
-    // ---- Quantity validations ----
+
+    // Discount — optional; if set must be 0–100 inclusive, max 2 dp
+    const discRaw = model.discountPercent;
+    if (discRaw !== "" && discRaw !== null && discRaw !== undefined) {
+      if (!isNum(discRaw)) {
+        e.discountPercent = "Discount must be a number between 0 and 100.";
+      } else {
+        const disc = Number(discRaw);
+        if (disc < 0 || disc > 100) {
+          e.discountPercent = "Discount must be between 0 and 100.";
+        } else if (!AMOUNT_2DP_REGEX.test(String(discRaw).trim())) {
+          e.discountPercent = "Discount may have at most 2 decimal places.";
+        }
+      }
+    }
+
+    // MRP — required, >= 0.01, max 2 dp
+    const mrpRaw = model.mrp;
+    if (mrpRaw === "" || mrpRaw === null || mrpRaw === undefined) {
+      e.mrp = "MRP is required.";
+    } else if (!isNum(mrpRaw) || !AMOUNT_2DP_REGEX.test(String(mrpRaw).trim())) {
+      e.mrp = "MRP must be a number with at most 2 decimal places.";
+    } else if (Number(mrpRaw) < 0.01) {
+      e.mrp = "MRP must be at least 0.01.";
+    } else if (!isMoneyWithinDbLimit(mrpRaw)) {
+      e.mrp = `MRP must be at most ${MAX_MONEY_AMOUNT}.`;
+    }
+
+    // Sale price (computed) — surface on Discount so user can fix
+    const payable = Number(priceBreakup?.salePrice);
+    if (
+      !e.mrp &&
+      !e.discountPercent &&
+      !e.gstSgstPercent &&
+      (isNaN(payable) || payable < 0.01)
+    ) {
+      e.discountPercent =
+        "Sale price must be at least ₹0.01. Reduce discount or check MRP/GST.";
+    }
+
+    if (
+      !e.mrp &&
+      !e.discountPercent &&
+      !e.gstSgstPercent &&
+      Number.isFinite(payable) &&
+      payable > MAX_SALE_PRICE
+    ) {
+      e.mrp = `Sale price cannot exceed ₹${MAX_SALE_PRICE.toLocaleString("en-IN")}. Reduce MRP or increase discount.`;
+    }
+
+    if (
+      !e.mrp &&
+      !e.discountPercent &&
+      !e.gstSgstPercent &&
+      (!isMoneyWithinDbLimit(priceBreakup?.salePrice) ||
+        !isMoneyWithinDbLimit(priceBreakup?.discountAmount) ||
+        !isMoneyWithinDbLimit(priceBreakup?.sgstAmount) ||
+        !isMoneyWithinDbLimit(priceBreakup?.cgstAmount) ||
+        !isMoneyWithinDbLimit(priceBreakup?.igstAmount) ||
+        !isMoneyWithinDbLimit(priceBreakup?.totalGstAmount) ||
+        !isMoneyWithinDbLimit(priceBreakup?.basePrice))
+    ) {
+      e.mrp =
+        `Price amounts must be at most ₹${MAX_MONEY_AMOUNT}. Reduce MRP, GST, or discount.`;
+    }
+
+    // Quantities
     const totalQty = Number(model.quantityTotal);
     const minQty = Number(model.minQuantity);
     const maxQty = Number(model.maxQuantity);
-    // Min Quantity
+    if (
+      model.quantityTotal === "" ||
+      model.quantityTotal === null ||
+      isNaN(totalQty) ||
+      !Number.isInteger(Number(model.quantityTotal))
+    ) {
+      e.quantityTotal = "Quantity Total is required in whole number.";
+    } else if (totalQty < 1) {
+      e.quantityTotal = "Quantity Total must be at least 1.";
+    } else if (totalQty > MAX_INVENTORY_QTY) {
+      e.quantityTotal = `Quantity Total must be at most ${MAX_INVENTORY_QTY}.`;
+    }
+
     if (
       model.minQuantity === "" ||
       model.minQuantity === null ||
@@ -544,14 +774,12 @@ export default function AddInventoryForm() {
     ) {
       e.minQuantity = "Min Quantity is required in whole number.";
     } else {
-      if (minQty < 1) {
-        e.minQuantity = "Min Quantity cannot be less than 1.";
-      }
-      if (!isNaN(totalQty) && minQty > totalQty) {
+      if (minQty < 1) e.minQuantity = "Min Quantity cannot be less than 1.";
+      if (!isNaN(totalQty) && totalQty >= 1 && minQty > totalQty) {
         e.minQuantity = "Min Quantity cannot be greater than Total Quantity.";
       }
     }
-    // Max Quantity
+
     if (
       model.maxQuantity === "" ||
       model.maxQuantity === null ||
@@ -560,17 +788,19 @@ export default function AddInventoryForm() {
     ) {
       e.maxQuantity = "Max Quantity is required in whole number.";
     } else {
-      if (!isNaN(totalQty) && maxQty > totalQty) {
+      if (maxQty < 1) e.maxQuantity = "Max Quantity must be at least 1.";
+      if (!isNaN(totalQty) && totalQty >= 1 && maxQty > totalQty) {
         e.maxQuantity = "Max Quantity cannot be greater than Total Quantity.";
       }
-      if (!isNaN(minQty) && maxQty < minQty) {
+      if (!isNaN(minQty) && minQty >= 1 && maxQty < minQty) {
         e.maxQuantity = "Max Quantity cannot be less than Min Quantity.";
       }
     }
-   
+
     if (!hasAnyImage) {
       e.images = "Please upload at least 1 product image.";
     }
+
     const dimFields = [
       ["packageLength", "Length"],
       ["packageWidth", "Width"],
@@ -582,6 +812,10 @@ export default function AddInventoryForm() {
         e[key] = `${label} is required.`;
       } else if (Number(v) <= 0) {
         e[key] = `${label} must be greater than 0.`;
+      } else if (!QUANTITY_2DP_REGEX.test(String(v).trim())) {
+        e[key] = `${label} may have at most 2 decimal places.`;
+      } else if (Number(v) > MAX_PACKAGE_DIM) {
+        e[key] = `${label} must be at most ${MAX_PACKAGE_DIM}.`;
       }
     });
     if (!model.dimensionUnit) {
@@ -592,12 +826,27 @@ export default function AddInventoryForm() {
       e.packageWeight = "Weight is required.";
     } else if (Number(wt) <= 0) {
       e.packageWeight = "Weight must be greater than 0.";
+    } else if (!/^\d+(\.\d{1,3})?$/.test(String(wt).trim())) {
+      e.packageWeight = "Weight may have at most 3 decimal places.";
+    } else if (Number(wt) > MAX_PACKAGE_WEIGHT) {
+      e.packageWeight = `Weight must be at most ${MAX_PACKAGE_WEIGHT}.`;
     }
     if (!model.weightUnit) {
       e.weightUnit = "Please select a weight unit (Gram or KG).";
     }
+
     setErrs(e);
-    return Object.keys(e).length === 0;
+    const ok = Object.keys(e).length === 0;
+    if (!ok) {
+      scrollToFirstError(e);
+      if (e.gstSgstPercent) toast.error(e.gstSgstPercent);
+      else if (e.discountPercent) toast.error(e.discountPercent);
+      else if (e.mrp) toast.error(e.mrp);
+      else if (e.uomId) toast.error(e.uomId);
+      else if (e.warehouseId) toast.error(e.warehouseId);
+      else toast.error("Please fix the highlighted fields.");
+    }
+    return ok;
   };
   
   const uploadImages = async (inventoryId) => {
@@ -614,9 +863,16 @@ export default function AddInventoryForm() {
     if (!formData.has("files")) return;
   
     try {
-      await api.post(`/api/inventory/${inventoryId}/images`, formData);
+      const res = await api.post(`/api/inventory/${inventoryId}/images`, formData);
+      const { normalizeMutationResponse } = await import("../../utils/apiResponse");
+      const result = normalizeMutationResponse(res.data);
+      if (!result.ok) {
+        console.error("Image upload failed:", result.message);
+        throw new Error(result.message || "Image upload failed");
+      }
     } catch (e) {
       console.error("Image upload failed", e);
+      throw e;
     }
   };
   // const urlToFile = async (url, filename) => {
@@ -695,56 +951,56 @@ export default function AddInventoryForm() {
       dimensionUnit: (model.dimensionUnit || "CM").trim().toUpperCase(),
       weightUnit: (model.weightUnit || "KG").trim().toUpperCase(),
     };
+    setSubmitting(true);
     try {
-      setSubmitting(true);
-      const res = await api.post("/api/inventory", payload);
-      const inventoryId = res?.data?.id;
-      if (inventoryId && hasAnyImage) {
-        await uploadImages(inventoryId);
-      }
-      // ===== RECEIPT ADDITION =====
-      const receiptPayload = {
-        warehouseId: num(model.warehouseId),
-        productMasterId: num(model.productMasterId),
-        productMappingId: num(model.productMappingId),
-        categoryId: model.categoryId ? num(model.categoryId) : null,
-        subCategoryId: model.subCategoryId ? num(model.subCategoryId) : null,
-        supplierId: (model.supplierId || "").trim(),
-        supplierEntityType: (model.supplierEntityType || "3").trim(),
-        uomId: model.uomId ? num(model.uomId) : null,
-        batchNo: (model.batchNo || "").trim(),
-        hsnCode: (model.hsnCode || "").trim(),
-        mrp: isNum(model.mrp) ? Number(model.mrp) : null,
-        msp: isNum(model.msp) ? Number(model.msp) : null,
-        salePrice: isNum(model.salePrice) ? Number(model.salePrice) : null,
-        sgstPercent: isNum(model.gstSgstPercent)
-          ? Number(model.gstSgstPercent)
-          : null,
-        cgstPercent: isNum(model.gstCgstPercent)
-          ? Number(model.gstCgstPercent)
-          : null,
-        receivedQuantity: Number(model.quantityTotal),
-      };
+      // Stage 1 — inventory + receipt (same DB transaction on backend)
+      let inventoryId = null;
+      let receiptNo = null;
       try {
-        const receiptResp = await createReceipt(receiptPayload);
-        // backend returns List<ReceiptResponseDto>
-        const receiptNo =
-          receiptResp?.[0]?.receiptNo || receiptResp?.data?.[0]?.receiptNo;
-        if (!receiptNo) {
-          throw new Error("Receipt number not returned");
+        const res = await api.post("/api/inventory/with-receipt", payload);
+        const { unwrapApiResponse } = await import("../../utils/apiResponse");
+        const result = unwrapApiResponse(res?.data);
+        inventoryId = result?.inventory?.id;
+        receiptNo = result?.receiptNo;
+        if (!inventoryId) {
+          throw new Error("Inventory id was not returned");
         }
-        navigate(`/admin/receipt/ShowReceiptPdf/${receiptNo}`, {
-          state: { backTo: "/admin/addinventory" },
-        });
-      } catch (receiptError) {
-        console.error("Receipt creation failed:", receiptError);
-        Swal.fire("Error", "Receipt creation failed", "error");
-        navigate("/admin/addinventory");
+        if (!receiptNo) {
+          throw new Error("Receipt number was not returned");
+        }
+      } catch (createError) {
+        console.error("Inventory+receipt create failed", createError);
+        await Swal.fire(
+          "Error",
+          createError?.response?.data?.message ||
+            createError?.message ||
+            "Failed to save inventory and receipt. Nothing was saved. Please try again.",
+          "error",
+        );
+        return;
       }
-     
-    } catch (e) {
-      console.error("Inventory upsert failed", e);
-      alert("Failed to save inventory. Please check inputs and try again.");
+
+      // Stage 2 — images after DB commit (outside transaction)
+      if (hasAnyImage) {
+        try {
+          await uploadImages(inventoryId);
+        } catch (imageError) {
+          console.error("Image upload failed after inventory+receipt", imageError);
+          await Swal.fire(
+            "Saved with warning",
+            `Inventory and receipt were saved (ID: ${inventoryId}, Receipt: ${receiptNo}) but image upload failed. Open Edit Inventory and re-upload the images.`,
+            "warning",
+          );
+          navigate(`/admin/receipt/ShowReceiptPdf/${receiptNo}`, {
+            state: { backTo: "/admin/addinventory" },
+          });
+          return;
+        }
+      }
+
+      navigate(`/admin/receipt/ShowReceiptPdf/${receiptNo}`, {
+        state: { backTo: "/admin/addinventory" },
+      });
     } finally {
       setSubmitting(false);
     }
@@ -866,6 +1122,7 @@ export default function AddInventoryForm() {
                 Warehouse <span className="text-danger">*</span>
               </Form.Label>
               <Form.Select
+                data-field="warehouseId"
                 value={model.warehouseId}
                 onChange={(e) => setField("warehouseId", e.target.value)}
                 isInvalid={!!errs.warehouseId}
@@ -961,9 +1218,6 @@ export default function AddInventoryForm() {
                   style={pink}
                 />
               </InputGroup>
-              <div className="small text-muted mt-1">
-                ID to be saved: {model.productMasterId || "-"}
-              </div>
               {errs.productMasterId && (
                 <div className="invalid-feedback d-block">
                   {errs.productMasterId}
@@ -981,9 +1235,6 @@ export default function AddInventoryForm() {
                   style={pink}
                 />
               </InputGroup>
-              <div className="small text-muted mt-1">
-                ID to be saved: {model.productMappingId || "-"}
-              </div>
               {errs.productMappingId && (
                 <div className="invalid-feedback d-block">
                   {errs.productMappingId}
@@ -1012,14 +1263,19 @@ export default function AddInventoryForm() {
                 Supplier Entity Type <span className="text-danger">*</span>
               </Form.Label>
               <Form.Select
+                data-field="supplierEntityType"
                 value={model.supplierEntityType}
                 onChange={(e) => setField("supplierEntityType", e.target.value)}
+                isInvalid={!!errs.supplierEntityType}
                 style={pink}
               >
                 <option value="1">PG</option>
                 <option value="2">FPO</option>
                 <option value="3">SHG</option>
               </Form.Select>
+              <Form.Control.Feedback type="invalid">
+                {errs.supplierEntityType}
+              </Form.Control.Feedback>
             </Col>
             {/* UOM */}
             <Col md={4}>
@@ -1027,8 +1283,10 @@ export default function AddInventoryForm() {
                 Select Unit <span className="text-danger">*</span>
               </Form.Label>
               <Form.Select
+                data-field="uomId"
                 value={model.uomId}
                 onChange={(e) => setField("uomId", e.target.value)}
+                isInvalid={!!errs.uomId}
                 style={pink}
               >
                 <option value="">Select Unit</option>
@@ -1038,25 +1296,30 @@ export default function AddInventoryForm() {
                   </option>
                 ))}
               </Form.Select>
+              <Form.Control.Feedback type="invalid">
+                {errs.uomId}
+              </Form.Control.Feedback>
             </Col>
             {/* Batch / HSN */}
             <Col md={4}>
-              <Form.Label>
-                Batch No. <span className="text-danger"></span>
-              </Form.Label>
+              <Form.Label>Batch No.</Form.Label>
               <Form.Control
+                data-field="batchNo"
                 type="text"
+                maxLength={MAX_BATCH_LEN}
                 value={model.batchNo}
                 onChange={(e) => setField("batchNo", e.target.value)}
+                isInvalid={!!errs.batchNo}
                 style={pink}
               />
+              <Form.Control.Feedback type="invalid">
+                {errs.batchNo}
+              </Form.Control.Feedback>
             </Col>
-            <Form.Control.Feedback type="invalid">
-              {errs.batchNo}
-            </Form.Control.Feedback>
             <Col md={4}>
               <Form.Label>HSN Code</Form.Label>
               <Form.Control
+                data-field="hsnCode"
                 type="text"
                 disabled
                 value={model.hsnCode}
@@ -1075,9 +1338,10 @@ export default function AddInventoryForm() {
                 Total Quantity<span className="text-danger">*</span>
               </Form.Label>
               <Form.Control
+                data-field="quantityTotal"
                 type="number"
                 step="1"
-                min="0"
+                min="1"
                 value={model.quantityTotal}
                 onChange={(e) => setField("quantityTotal", e.target.value)}
                 isInvalid={!!errs.quantityTotal}
@@ -1092,9 +1356,10 @@ export default function AddInventoryForm() {
                 Min Quantity <span className="text-danger">*</span>
               </Form.Label>
               <Form.Control
+                data-field="minQuantity"
                 type="number"
                 step="1"
-                min="0"
+                min="1"
                 value={model.minQuantity}
                 onChange={(e) => setField("minQuantity", e.target.value)}
                 isInvalid={!!errs.minQuantity}
@@ -1109,9 +1374,10 @@ export default function AddInventoryForm() {
                 Max Quantity <span className="text-danger">*</span>
               </Form.Label>
               <Form.Control
+                data-field="maxQuantity"
                 type="number"
                 step="1"
-                min="0"
+                min="1"
                 value={model.maxQuantity}
                 onChange={(e) => setField("maxQuantity", e.target.value)}
                 isInvalid={!!errs.maxQuantity}
@@ -1284,6 +1550,7 @@ export default function AddInventoryForm() {
                         GST SGST % <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Control
+                        data-field="gstSgstPercent"
                         type="number"
                         step="0.01"
                         disabled
@@ -1294,9 +1561,6 @@ export default function AddInventoryForm() {
                         isInvalid={!!errs.gstSgstPercent}
                         style={pink}
                       />
-                      <Form.Control.Feedback type="invalid">
-                        {errs.gstSgstPercent}
-                      </Form.Control.Feedback>
                     </Col>
                     <Col md={4}>
                       <Form.Label>GST CGST %</Form.Label>
@@ -1318,6 +1582,13 @@ export default function AddInventoryForm() {
                         style={pink}
                       />
                     </Col>
+                    {errs.gstSgstPercent && (
+                      <Col md={12}>
+                        <div className="text-danger small" role="alert">
+                          {errs.gstSgstPercent}
+                        </div>
+                      </Col>
+                    )}
                     <hr />
                     {/* PRICE SECTION */}
                     <Col md={12} className="fw-bold text-muted">
@@ -1328,9 +1599,11 @@ export default function AddInventoryForm() {
                         MRP <span className="text-danger">*</span>
                       </Form.Label>
                       <Form.Control
+                        data-field="mrp"
                         type="number"
                         step="0.01"
-                        min="0"
+                        min="0.01"
+                        max={MAX_MONEY_AMOUNT}
                         value={model.mrp}
                         onChange={(e) => setField("mrp", e.target.value)}
                         isInvalid={!!errs.mrp}
@@ -1343,14 +1616,18 @@ export default function AddInventoryForm() {
                     <Col md={4}>
                       <Form.Label>Discount %</Form.Label>
                       <Form.Control
+                        data-field="discountPercent"
                         type="number"
                         step="0.01"
                         min="0"
                         max="100"
                         value={model.discountPercent}
-                        onChange={(e) =>
-                          setField("discountPercent", e.target.value)
-                        }
+                        onChange={(e) => handleDiscountChange(e.target.value)}
+                        onBlur={() => {
+                          const v = model.discountPercent;
+                          if (v === "" || v === null || v === undefined) return;
+                          handleDiscountChange(v);
+                        }}
                         isInvalid={!!errs.discountPercent}
                         style={pink}
                       />
@@ -1411,7 +1688,7 @@ export default function AddInventoryForm() {
           </Row>
           {/* IMAGE UPLOAD AREA */}
           <hr className="mt-4" />
-          <div className="mt-3">
+          <div className="mt-3" data-field="images">
             <h5 style={{ color: "#e91e63", fontWeight: "bold" }}>
               Product Images
             </h5>
@@ -1419,7 +1696,7 @@ export default function AddInventoryForm() {
               className="mb-3"
               style={{ fontSize: 12, color: "#d63384", opacity: 0.85 }}
             >
-              Please upload images in JPG, JPEG, PNG, or WEBP format.
+              Please upload images in JPG, JPEG, PNG, or WEBP format (max 2 MB).
             </div>
             {errs.images && (
               <div className="text-danger mb-2" style={{ fontSize: 12 }}>
@@ -1439,6 +1716,7 @@ export default function AddInventoryForm() {
                         type="file"
                         hidden
                         id={`img-${i}`}
+                        accept="image/jpeg,image/png,image/webp,image/bmp"
                         disabled={disabled}
                         onChange={(e) => handleImageUpload(e, i)}
                       />

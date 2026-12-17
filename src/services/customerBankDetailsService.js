@@ -66,7 +66,8 @@ export const fetchWcdBanks = async () => {
     { withCredentials: true }
   );
 
-  return Array.isArray(response.data) ? response.data : [];
+  const body = response.data;
+  return Array.isArray(body?.data) ? body.data : [];
 };
 
 
@@ -81,5 +82,6 @@ export const fetchBranchesByIfsc = async (ifsc) => {
     }
   );
 
-  return Array.isArray(response.data) ? response.data : [];
+  const body = response.data;
+  return Array.isArray(body?.data) ? body.data : [];
 };

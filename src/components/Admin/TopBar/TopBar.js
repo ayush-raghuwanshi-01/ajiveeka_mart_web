@@ -33,6 +33,8 @@ const Topbar = ({ setIsSidebarOpen }) => {
 
     "/admin/viewinventory": "View Inventory",
     "/admin/addinventory": "Inventory",
+    "/admin/addinventoryform": "Add Inventory",
+    "/admin/editinventory": "Edit Inventory",
 
     "/admin/MpMartMis1": "MpMart MIS",
     "/admin/odopDistrictForm": "Odop District Form",
@@ -62,18 +64,38 @@ const Topbar = ({ setIsSidebarOpen }) => {
     "/admin/edit-profile": "Edit Profile",
   };
 
-  const normalizedPath = currentPath.replace(/\/$/, "") || "/admin";
+  // Strip basename (e.g. /aajiveekamart) so keys match /admin/...
+  const pathOnly = currentPath.replace(/^\/aajiveekamart(?=\/|$)/, "");
+  const normalizedPath = pathOnly.replace(/\/$/, "") || "/admin";
 
-  const pageTitle =
-    pageTitles[normalizedPath] ||
-    normalizedPath
-      .split("/")
-      .filter(Boolean)
-      .pop()
-      ?.replace(/([a-z])([A-Z])/g, "$1 $2")
-      .replace(/[-_]/g, " ")
-      .replace(/\b\w/g, (char) => char.toUpperCase()) ||
-    "Dashboard";
+  // Dynamic routes end with numeric id (e.g. /admin/addinventoryform/60) —
+  // match longest known prefix so the id is never shown as the page title.
+  const resolvePageTitle = (path) => {
+    if (pageTitles[path]) return pageTitles[path];
+    const segments = path.split("/").filter(Boolean);
+    while (segments.length > 1) {
+      const prefix = "/" + segments.join("/");
+      if (pageTitles[prefix]) return pageTitles[prefix];
+      // drop trailing numeric id / uuid-like segment and retry
+      const last = segments[segments.length - 1];
+      if (/^\d+$/.test(last) || /^[0-9a-f-]{8,}$/i.test(last)) {
+        segments.pop();
+        const withoutId = "/" + segments.join("/");
+        if (pageTitles[withoutId]) return pageTitles[withoutId];
+        continue;
+      }
+      break;
+    }
+    const fallbackSeg = segments.filter((s) => !/^\d+$/.test(s)).pop() || "admin";
+    return (
+      fallbackSeg
+        .replace(/([a-z])([A-Z])/g, "$1 $2")
+        .replace(/[-_]/g, " ")
+        .replace(/\b\w/g, (char) => char.toUpperCase()) || "Dashboard"
+    );
+  };
+
+  const pageTitle = resolvePageTitle(normalizedPath);
   const { user, demography, logoutUser } = useAuth();
   const [showLogoutModal, setShowLogoutModal] = useState(false);
   const navigate = useNavigate();

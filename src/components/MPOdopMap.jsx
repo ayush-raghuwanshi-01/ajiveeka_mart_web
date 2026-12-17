@@ -44,7 +44,8 @@ export default function MPOdopMap() {
       try {
         const mpData = await import("../assets/mpGeo.json").then(m => m.default);
         const res = await fetch(`${BASE_URL}/mpmart/fetchOdopData`);
-        const apiData = await res.json();
+        const raw = await res.json();
+        const apiData = Array.isArray(raw?.data) ? raw.data : Array.isArray(raw) ? raw : [];
         let colorIndex = 0;
         const updated = mpData.features.map((f) => {
           const name = f.properties?.dist_nm_e?.trim();

@@ -1,4 +1,5 @@
 import api from "./api";
+import { normalizeAdminList } from "../utils/apiResponse";
 
 const BASE = process.env.REACT_APP_API_URL || "";
 
@@ -23,10 +24,7 @@ const SORT_FIELD_MAP = {
 // =============================
 // Response Normalizer
 // =============================
-const normalizeResponse = (resp) => ({
-  data: resp.aaData ?? resp.data ?? [],
-  totalRecords: resp.iTotalRecords ?? resp.iTotalDisplayRecords ?? 0,
-});
+const normalizeResponse = (resp) => normalizeAdminList(resp);
 
 // =============================
 // Build Params
@@ -110,7 +108,12 @@ export const saveActivityCategory = async (payload) => {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     throw err?.response?.data ?? err?.message ?? err;
   }
@@ -121,13 +124,16 @@ export const saveActivityCategory = async (payload) => {
 // =============================
 export const fetchActivityCategoryById = async (id) => {
   if (!id) throw new Error("Encrypted Category ID is required");
-alert(id);
   try {
     const { data } = await api.get(`${FETCH_ACTIVITY_CATEGORY_BY_ID}/${id}`, {
       withCredentials: true,
     });
-console.log('fetchActivityCategoryById',data)
-    return data;
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    try {
+      return unwrapApiResponse(data) ?? data;
+    } catch {
+      return data;
+    }
   } catch (err) {
     console.error("Fetch Activity Category Error:", err);
     throw err?.response?.data ?? err?.message ?? err;
@@ -142,8 +148,9 @@ export const fetchParentActivityCategories = async () => {
     const { data } = await api.get(FETCH_PARENT_ACTIVITY_CATEGORIES, {
       withCredentials: true,
     });
-
-    return data ?? [];
+    const { unwrapApiResponse } = await import("../utils/apiResponse");
+    const payload = unwrapApiResponse(data);
+    return Array.isArray(payload) ? payload : [];
   } catch (err) {
     console.error("Fetch Parent Activity Categories Error:", err);
     return [];
@@ -166,7 +173,12 @@ export const updateActivityCategory = async (payload) => {
       headers: { "Content-Type": "multipart/form-data" },
     });
 
-    return data;
+    const { normalizeMutationResponse } = await import("../utils/apiResponse");
+    const result = normalizeMutationResponse(data);
+    if (!result.ok) {
+      throw { errorMessage: result.message, message: result.message };
+    }
+    return { ...data, successMessage: result.message, status: true };
   } catch (err) {
     throw err?.response?.data ?? err?.message ?? err;
   }

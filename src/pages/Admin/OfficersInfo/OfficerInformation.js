@@ -111,9 +111,9 @@ const OfficerInformation = () => {
           `${BASE_URL}/department/fetchBlockByDistrictSRLM/${districtIdForDistrictUser}`,
         );
         const data = await res.json();
-
+        const { unwrapDataTable } = await import("../../../utils/apiResponse");
         setBlockList(
-          (data?.aaData || []).map((b) => ({
+          unwrapDataTable(data).aaData.map((b) => ({
             label: b.demoGraphyNameEnglish,
             value: b.demoGraphyId,
           })),

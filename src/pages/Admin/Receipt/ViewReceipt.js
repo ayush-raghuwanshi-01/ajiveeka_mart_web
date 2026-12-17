@@ -134,9 +134,10 @@ export default function ViewReceipt() {
                   r.warehouseId
                 );
 
-                const list = Array.isArray(res) ? res : res.data;
+                // service already unwraps ApiResponse → list
+                const list = Array.isArray(res) ? res : [];
 
-                setHistoryData(list || []);
+                setHistoryData(list);
               } catch (e) {
                 console.error(e);
               } finally {

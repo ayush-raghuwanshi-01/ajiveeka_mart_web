@@ -23,6 +23,17 @@ import {
   updateActivityCategory,
   selectManageActivityCategoryState,
 } from "../../../features/ManageActivityCategory/ManageActivityCategorySlice";
+import { CATEGORY_NAME_REGEX } from "../../../utils/validationConstants";
+
+// ---------- Validation constants ----------
+const NAME_REGEX = CATEGORY_NAME_REGEX;
+const MAX = {
+  name: 50,
+  description: 500,
+  metaTitle: 70,
+  metaKeywords: 200,
+  metaDescription: 300,
+};
 
 const AddActivityCategory = () => {
   const navigate = useNavigate();
@@ -127,6 +138,22 @@ const AddActivityCategory = () => {
     ) {
       setAlertVariant("danger");
       setAlertMessage("Please fill all required fields.");
+      setShowAlert(true);
+      return;
+    }
+
+    if (!NAME_REGEX.test(categoryName.trim())) {
+      setAlertVariant("danger");
+      setAlertMessage(
+        "Category name must be 3–50 characters (letters, numbers, spaces, . , - ' ( ) & /).",
+      );
+      setShowAlert(true);
+      return;
+    }
+
+    if (!isEdit && labelAsCategory === "Child" && !parentCategory) {
+      setAlertVariant("danger");
+      setAlertMessage("Please select a Parent Category.");
       setShowAlert(true);
       return;
     }
@@ -279,6 +306,7 @@ const AddActivityCategory = () => {
                           type="text"
                           placeholder="Enter category name"
                           value={categoryName}
+                          maxLength={MAX.name}
                           onChange={(e) => setCategoryName(e.target.value)}
                           required
                         />
@@ -318,6 +346,7 @@ const AddActivityCategory = () => {
                           type="text"
                           placeholder="Enter sub-category name"
                           value={categoryName}
+                          maxLength={MAX.name}
                           onChange={(e) => setCategoryName(e.target.value)}
                           required
                         />
@@ -338,6 +367,7 @@ const AddActivityCategory = () => {
                     <Form.Control
                       type="text"
                       value={categoryName}
+                      maxLength={MAX.name}
                       onChange={(e) => setCategoryName(e.target.value)}
                       required
                     />
@@ -375,6 +405,7 @@ const AddActivityCategory = () => {
                     as="textarea"
                     rows={3}
                     value={description}
+                    maxLength={MAX.description}
                     onChange={(e) => setDescription(e.target.value)}
                     required
                   />
@@ -389,6 +420,7 @@ const AddActivityCategory = () => {
                   <Form.Control
                     type="text"
                     value={metaTitle}
+                    maxLength={MAX.metaTitle}
                     onChange={(e) => setMetaTitle(e.target.value)}
                   />
                 </Form.Group>
@@ -399,6 +431,7 @@ const AddActivityCategory = () => {
                   <Form.Control
                     type="text"
                     value={metaKeywords}
+                    maxLength={MAX.metaKeywords}
                     onChange={(e) => setMetaKeywords(e.target.value)}
                   />
                 </Form.Group>
@@ -415,6 +448,7 @@ const AddActivityCategory = () => {
                     as="textarea"
                     rows={4}
                     value={metaDescription}
+                    maxLength={MAX.metaDescription}
                     onChange={(e) => setMetaDescription(e.target.value)}
                     required
                   />
